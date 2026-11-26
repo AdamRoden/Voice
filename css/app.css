@@ -747,7 +747,8 @@ body:not([data-feat-compose-replay="1"]) #compose-replay-btn { display: none !im
 /* System soft keyboard: hide custom OSK panel entirely from layout. */
 html.keyboard-open .osk-panel { display: none !important; }
 /* Predictions — height = 70% of a keyboard row (--osk-row-h from js/osk.js).
- * Gap: --osk-pred-gap (PRED_GAP_PX). Short chips share min unit width (4ch). */
+ * Gap: --osk-pred-gap (PRED_GAP_PX). Short chips share min unit width (4ch).
+ * Caret cluster sits after the chips and is not pruned with them. */
 .osk-top-strip {
   display: flex;
   align-items: center;
@@ -762,7 +763,7 @@ html.keyboard-open .osk-panel { display: none !important; }
   display: flex;
   flex: 1;
   align-items: stretch;
-  justify-content: center;
+  justify-content: flex-start;
   gap: var(--osk-pred-gap, 6px);
   min-width: 0;
   height: 100%;
@@ -770,6 +771,45 @@ html.keyboard-open .osk-panel { display: none !important; }
   overflow: hidden;
   padding: 0;
 }
+.osk-pred-chips {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--osk-pred-gap, 6px);
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.osk-pred-nav {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  gap: var(--osk-pred-gap, 6px);
+  height: 100%;
+}
+.osk-pred-nav-btn {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--osk-row-h, 48px) * 0.7);
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 1px solid var(--osk-key-border);
+  border-radius: var(--radius-pill);
+  background: var(--osk-chip-bg);
+  color: var(--osk-char-fg);
+  cursor: pointer;
+}
+.osk-pred-nav-btn .material-symbols-outlined {
+  font-size: 22px;
+  line-height: 1;
+}
+.osk-pred-nav-btn:hover { background: var(--osk-chip-bg-hover); border-color: var(--accent); color: var(--accent); }
+.osk-pred-nav-btn:active { background: var(--osk-chip-bg-active); }
 .osk-pred-chip {
   --osk-pred-pad-x: 12px;
   flex: 0 0 auto;

@@ -21,11 +21,11 @@
   /** @type {Record<string, HotkeyCommand>} */
   const COMMANDS = {
     a: { label: "Select all", group: "edit", textEdit: true, action: "selectAll" },
-    z: { label: "Undo", group: "edit", textEdit: true, action: "undo" },
-    y: { label: "Redo", group: "edit", textEdit: true, action: "redo" },
+    z: { label: "Undo", group: "edit", textEdit: true, action: "undo", composeAction: "undo" },
+    y: { label: "Redo", group: "edit", textEdit: true, action: "redo", composeAction: "redo" },
     x: { label: "Cut", group: "edit", textEdit: true, action: "cut" },
-    c: { label: "Copy", group: "edit", textEdit: true, action: "copy" },
-    v: { label: "Paste", group: "edit", textEdit: true, action: "paste" },
+    c: { label: "Copy", group: "edit", textEdit: true, action: "copy", composeAction: "copy" },
+    v: { label: "Paste", group: "edit", textEdit: true, action: "paste", composeAction: "paste" },
     backspace: {
       label: "Delete previous word",
       group: "edit",

@@ -509,6 +509,8 @@
       redo,
       selectAll,
       clipboard,
+      canUndo: () => undoStack.length > 0,
+      canRedo: () => redoStack.length > 0,
       bind
     };
   }
@@ -520,7 +522,8 @@
     const d = deps || {};
     const required = [
       "canAssignFromDisplay", "canReplayLast", "clearDisplayText",
-      "startAssignFromDisplay", "replayLastSpeech", "openTagInsertModal", "composeChrome"
+      "startAssignFromDisplay", "replayLastSpeech", "composeChrome",
+      "canUndo", "canRedo", "undo", "redo", "copy", "paste"
     ];
     for (const key of required) {
       if (typeof d[key] !== "function") {
@@ -541,14 +544,15 @@
       const replayOk = d.canReplayLast();
       const chrome = d.composeChrome();
       const items = [
+        { id: "undo", icon: "undo", label: "Undo", disabled: !d.canUndo() },
+        { id: "redo", icon: "redo", label: "Redo", disabled: !d.canRedo() },
+        { id: "copy", icon: "content_copy", label: "Copy", disabled: !hasText },
+        { id: "paste", icon: "content_paste", label: "Paste", disabled: false },
         { id: "pin", icon: "push_pin", label: "Pin to button", disabled: !hasText },
         { id: "replay", icon: "replay", label: "Replay last speech", disabled: !replayOk }
       ];
       if (chrome.menuNew) {
         items.unshift({ id: "new", icon: "close", label: "Clear message", disabled: false });
-      }
-      if (chrome.menuTag) {
-        items.push({ id: "tag", icon: "add", label: "Insert tag", disabled: false });
       }
       composeActionsMenu.innerHTML = "";
       items.forEach((item) => {
@@ -617,9 +621,12 @@
 
     function run(id) {
       if (id === "new") d.clearDisplayText();
+      else if (id === "undo") d.undo();
+      else if (id === "redo") d.redo();
+      else if (id === "copy") d.copy();
+      else if (id === "paste") d.paste();
       else if (id === "pin") d.startAssignFromDisplay();
       else if (id === "replay") d.replayLastSpeech();
-      else if (id === "tag") d.openTagInsertModal();
     }
 
     function bind() {

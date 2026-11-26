@@ -13,6 +13,7 @@
  *   (a) host setText runs while OSK is visible, or
  *   (b) caret moves without a text mutation (click/select/keyup), or
  *   (c) host undo/redo that does not go through setText.
+ * Prediction-row Home, Left, Right, and End call host setCaret and do not record undo.
  * Keystrokes do not schedule here — they go through setText via composeInsert.
  *
  * Layout: 3 chrome rows shared by alpha / sym; faces plug mid-key strings.
@@ -160,9 +161,22 @@
   /** Single source for pred chip gap; applied as --osk-pred-gap on the row. */
   const PRED_GAP_PX = 6;
 
+  /**
+   * Caret cluster after the word chips. Ligatures match Gazer's compose
+   * prediction icons: alignLeft, arrowWest, arrowEast, alignRight.
+   */
+  const PRED_NAV = [
+    { dir: "home", icon: "align_horizontal_left", label: "Start of message" },
+    { dir: "left", icon: "west", label: "Move left" },
+    { dir: "right", icon: "east", label: "Move right" },
+    { dir: "end", icon: "align_horizontal_right", label: "End of message" }
+  ];
+
   let opts = null;
   let root = null;
   let predRow = null;
+  let predChips = null;
+  let predNav = null;
   let keysEl = null;
   let visible = false;
   /** User preference only — never overwritten by phone policy. */
@@ -456,20 +470,57 @@
   }
 
   /**
-   * Render only as many prediction chips as fit in the pred-row viewport.
+   * Caret-only. Home and End jump. Left and Right step one character, or
+   * collapse a selection to its near or far edge. Does not record undo.
+   */
+  function moveCaret(dir) {
+    if (!opts || typeof opts.setCaret !== "function") return;
+    const text = opts.getText ? String(opts.getText()) : "";
+    const len = text.length;
+    const caret = opts.getCaret ? opts.getCaret() : { start: len, end: len };
+    let start = Number.isFinite(caret.start) ? caret.start : len;
+    let end = Number.isFinite(caret.end) ? caret.end : start;
+    start = Math.max(0, Math.min(start, len));
+    end = Math.max(0, Math.min(end, len));
+    const lo = Math.min(start, end);
+    const hi = Math.max(start, end);
+    let pos = hi;
+    if (dir === "home") pos = 0;
+    else if (dir === "end") pos = len;
+    else if (dir === "left") pos = start !== end ? lo : Math.max(0, lo - 1);
+    else if (dir === "right") pos = start !== end ? hi : Math.min(len, hi + 1);
+    opts.setCaret(pos);
+  }
+
+  function makePredNavButton(spec) {
+    const b = el("button", "osk-pred-nav-btn");
+    b.type = "button";
+    b.setAttribute("aria-label", spec.label);
+    b.title = spec.label;
+    const icon = el("span", "material-symbols-outlined", spec.icon);
+    icon.setAttribute("aria-hidden", "true");
+    b.appendChild(icon);
+    b.addEventListener("pointerdown", (e) => e.preventDefault());
+    b.addEventListener("click", () => moveCaret(spec.dir));
+    return b;
+  }
+
+  /**
+   * Render only as many prediction chips as fit in the chips well.
+   * The caret cluster stays outside that well, so it is never pruned.
    * Batch-append then prune the tail (one construction pass).
    * Width 0 → leave empty; ResizeObserver re-runs after layout.
    */
   function renderPredictions(chips) {
-    if (!predRow) return;
-    predRow.innerHTML = "";
+    if (!predChips) return;
+    predChips.innerHTML = "";
     const list = chips && chips.length ? chips : [];
     if (!list.length) {
-      predRow.appendChild(el("span", "osk-pred-empty", "Predictions appear as you type"));
+      predChips.appendChild(el("span", "osk-pred-empty", "Predictions appear as you type"));
       return;
     }
 
-    const available = predRow.clientWidth;
+    const available = predChips.clientWidth;
     if (available <= 0) return;
 
     const frag = document.createDocumentFragment();
@@ -479,17 +530,17 @@
       frag.appendChild(b);
       buttons.push(b);
     }
-    predRow.appendChild(frag);
+    predChips.appendChild(frag);
 
     let used = 0;
     for (let i = 0; i < buttons.length; i++) {
       const w = buttons[i].offsetWidth;
       const need = i === 0 ? w : used + PRED_GAP_PX + w;
       if (need > available && i > 0) {
-        for (let j = i; j < buttons.length; j++) predRow.removeChild(buttons[j]);
+        for (let j = i; j < buttons.length; j++) predChips.removeChild(buttons[j]);
         break;
       }
-      // Single chip wider than the row: keep it (overflow:hidden) rather than empty.
+      // Single chip wider than the well: keep it (overflow:hidden) rather than empty.
       used = need;
     }
   }
@@ -500,11 +551,11 @@
   }
 
   function ensurePredResizeObserver() {
-    if (!predRow || predResizeObserver || typeof ResizeObserver === "undefined") return;
+    if (!predChips || predResizeObserver || typeof ResizeObserver === "undefined") return;
     predResizeObserver = new ResizeObserver(() => {
       if (visible) recapPredictions();
     });
-    predResizeObserver.observe(predRow);
+    predResizeObserver.observe(predChips);
   }
 
   function schedulePredict() {
@@ -555,8 +606,17 @@
     const top = el("div", "osk-top-strip");
     predRow = el("div", "osk-pred-row");
     predRow.style.setProperty("--osk-pred-gap", PRED_GAP_PX + "px");
-    predRow.setAttribute("role", "list");
-    predRow.setAttribute("aria-label", "Word predictions");
+    predChips = el("div", "osk-pred-chips");
+    predChips.setAttribute("role", "list");
+    predChips.setAttribute("aria-label", "Word predictions");
+    predNav = el("div", "osk-pred-nav");
+    predNav.setAttribute("role", "group");
+    predNav.setAttribute("aria-label", "Move the caret");
+    for (let i = 0; i < PRED_NAV.length; i++) {
+      predNav.appendChild(makePredNavButton(PRED_NAV[i]));
+    }
+    predRow.appendChild(predChips);
+    predRow.appendChild(predNav);
     top.appendChild(predRow);
     keysEl = el("div", "osk-keys");
     root.appendChild(top);
@@ -738,6 +798,7 @@
       displayInput,
       getText,
       setText,
+      setCaret: optsIn.setCaret,
       getCaret,
       insertText: (str) => {
         if (typeof composeInsert === "function") composeInsert(str);

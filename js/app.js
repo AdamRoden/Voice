@@ -453,7 +453,7 @@
     const canInsertTag = () => !!(Voices?.isElevenModelSelected?.());
     /**
      * Where Clear and Insert tag appear. Pin and Replay stay in the menu.
-     * Insert tag exists only for an ElevenLabs voice.
+     * Insert tag is the standalone button, only for an ElevenLabs voice.
      */
     function composeChrome() {
       const eleven = canInsertTag();
@@ -461,8 +461,7 @@
       return {
         tagButton,
         tagSetting: eleven,
-        menuNew: !Features.get("composeNew"),
-        menuTag: eleven && !tagButton
+        menuNew: !Features.get("composeNew")
       };
     }
     const syncInsertTagChrome = () => {
@@ -839,6 +838,12 @@
       replayLastSpeech,
       openTagInsertModal,
       composeChrome,
+      canUndo: () => !!(ComposeDisplay && ComposeDisplay.canUndo && ComposeDisplay.canUndo()),
+      canRedo: () => !!(ComposeDisplay && ComposeDisplay.canRedo && ComposeDisplay.canRedo()),
+      undo: () => ComposeDisplay?.undo?.(),
+      redo: () => ComposeDisplay?.redo?.(),
+      copy: () => ComposeDisplay?.clipboard?.("copy"),
+      paste: () => ComposeDisplay?.clipboard?.("paste"),
       actionHotkeyChord: (id) => (Hotkeys ? Hotkeys.chordForComposeAction(id) : null)
     });
     Compose.bind();
