@@ -166,7 +166,7 @@
       };
 
       handoff.stop();
-      handoff.setStatus("");
+      handoff.restorePendingStatus();
       if (apiKeyInput) apiKeyInput.value = getApiKey() || "";
       d.openModal(API_KEY_MODAL_ID);
 
@@ -186,7 +186,7 @@
      */
     function onShellModalsClosed() {
       if (closingInternally) return;
-      handoff.stop();
+      handoff.abandon();
       handoff.setStatus("");
       if (!session) return;
       const s = takeSession();
@@ -216,7 +216,7 @@
 
     async function closeApiKeyModal(saved) {
       if (!saved) {
-        handoff.stop();
+        handoff.abandon();
         handoff.setStatus("");
         const s = takeSession();
         finishModalUi(s?.returnToModal ?? null);
@@ -242,7 +242,7 @@
         finishModalUi(returnToModal);
         applyCancelEffects(s || { previousModel: null, pendingModel: null });
         paintApiKeyButton();
-        handoff.stop();
+        handoff.abandon();
         handoff.setStatus("");
         return false;
       }

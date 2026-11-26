@@ -2,6 +2,10 @@
  * Link to ElevenLabs. The approval page copies a new sk_ key; this page reads
  * that clipboard when the user comes back. The OAuth code is never exchanged.
  * The PKCE challenge is only a ticket the approval page requires.
+ *
+ * The tab opens in the tap, before the hash await. A later tap reads the
+ * clipboard, which iPad Safari only allows during a tap. Leave a localhost
+ * callback tab open on the iPad.
  */
 (function (global) {
   "use strict";
@@ -13,19 +17,21 @@
   const HANDOFF_REDIRECT_URI = "http://localhost:8484/callback";
   const HANDOFF_SCOPES = ["text_to_speech", "voices_read", "user_read"];
   const QUICKSTART_URL = "https://elevenlabs.io/app/api/api-keys?quickstart=true";
+  const PENDING_KEY = "aac_eleven_handoff";
   const HANDOFF_MARKERS = {
     "elevenlabs:not_permitted": "not_permitted",
     "elevenlabs:not_available": "not_available",
     "elevenlabs:failed": "failed"
   };
 
-  const STATUS_SIGN_IN = "Sign in and tap Authorize. This page saves the key when you come back. If a localhost page stays open, close it. If the key is not saved, tap Link to ElevenLabs (Free) again.";
-  const STATUS_QUICKSTART = "Create the key in the ElevenLabs tab and copy it, then tap Link to ElevenLabs (Free) again.";
-  const STATUS_BLOCKED = "The browser blocked the tab. Open ElevenLabs, approve the key, then tap Link to ElevenLabs (Free) again.";
+  const STATUS_SIGN_IN = "Sign in on the ElevenLabs tab and tap Authorize. Then come back to this page. Leave a localhost page open if you see one.";
+  const STATUS_QUICKSTART = "On the ElevenLabs tab, create a key and copy it. Come back here and tap Link to ElevenLabs (Free) again.";
+  const STATUS_BLOCKED = "The browser blocked the new tab. Tap Open ElevenLabs, approve the key, then come back and tap Link to ElevenLabs (Free) again.";
   const STATUS_LOOKING = "Looking for the copied key…";
-  const STATUS_MISSING = "No key on the clipboard yet. Finish Authorize on the ElevenLabs tab, then tap Link to ElevenLabs (Free) again.";
+  const STATUS_MISSING = "No key on the clipboard yet. Finish Authorize on the ElevenLabs tab, come back, and tap Link to ElevenLabs (Free) again.";
   const STATUS_NOT_PERMITTED = "This ElevenLabs login can't create keys. Ask a workspace admin, or paste a key below.";
-  const STATUS_MISS = "ElevenLabs didn't copy a key. Create one on the key page and copy it. This app saves it when you come back, or tap Link to ElevenLabs (Free) again.";
+  const STATUS_MISS = "ElevenLabs did not copy a key. Create one on the key page and copy it, then come back to this page.";
+  const STATUS_TAP_SAVE = "Tap Link to ElevenLabs (Free) again and allow Paste. That saves the copied key.";
 
   function bytesToBase64Url(bytes) {
     let binary = "";
@@ -75,6 +81,26 @@
     return buildHandoffAuthorizeUrl(challenge, state);
   }
 
+  async function handoffTarget() {
+    try {
+      const url = await createHandoffUrl();
+      if (url) return url;
+    } catch (_) {}
+    return QUICKSTART_URL;
+  }
+
+  function markPending() {
+    try { global.sessionStorage.setItem(PENDING_KEY, "1"); } catch (_) {}
+  }
+
+  function clearPending() {
+    try { global.sessionStorage.removeItem(PENDING_KEY); } catch (_) {}
+  }
+
+  function isPending() {
+    try { return global.sessionStorage.getItem(PENDING_KEY) === "1"; } catch (_) { return false; }
+  }
+
   /**
    * @param {{
    *   $: (id: string) => HTMLElement|null,
@@ -92,6 +118,7 @@
     let armed = null;
     let busy = false;
     let opening = false;
+    let reading = false;
 
     function setStatus(text) {
       const el = $("api-key-handoff-status");
@@ -118,11 +145,12 @@
     }
 
     function detach(current) {
-      document.removeEventListener("visibilitychange", current.onReturn);
-      window.removeEventListener("focus", current.onReturn);
+      global.document.removeEventListener("visibilitychange", current.onReturn);
+      global.window.removeEventListener("focus", current.onReturn);
       $("api-key-input")?.removeEventListener("paste", current.onPaste);
     }
 
+    /** Drop listeners. The saved attempt stays until abandon or finish. */
     function stop() {
       const current = armed;
       armed = null;
@@ -130,12 +158,21 @@
       setOpenLink("");
     }
 
+    function abandon() {
+      stop();
+      clearPending();
+    }
+
     function arm(popup) {
       const previous = armed;
       if (previous) detach(previous);
+      // focus: the desktop popup closed. visibilitychange: an iPad tab switch.
       const onReturn = () => {
-        if (!armed || document.visibilityState === "hidden") return;
-        pull();
+        if (!armed || global.document.visibilityState === "hidden") return;
+        pull().then((found) => {
+          if (found !== "denied" || !armed || busy || opening) return;
+          setStatus(STATUS_TAP_SAVE);
+        });
       };
       const onPaste = (e) => {
         const text = e.clipboardData && e.clipboardData.getData("text");
@@ -145,14 +182,21 @@
         deliverKey(clip.key);
       };
       armed = { popup: popup || null, onReturn, onPaste };
-      document.addEventListener("visibilitychange", onReturn);
-      window.addEventListener("focus", onReturn);
+      markPending();
+      global.document.addEventListener("visibilitychange", onReturn);
+      global.window.addEventListener("focus", onReturn);
       $("api-key-input")?.addEventListener("paste", onPaste);
+    }
+
+    function restorePendingStatus() {
+      setStatus(isPending() ? STATUS_TAP_SAVE : "");
     }
 
     async function readClipboard() {
       try {
-        return await navigator.clipboard.readText();
+        const clipboard = global.navigator.clipboard;
+        if (!clipboard || typeof clipboard.readText !== "function") return null;
+        return await clipboard.readText();
       } catch (_) {
         return null;
       }
@@ -160,7 +204,7 @@
 
     async function clearClipboard(key) {
       if (!key) return;
-      const clipboard = navigator.clipboard;
+      const clipboard = global.navigator.clipboard;
       if (!clipboard || !clipboard.readText || !clipboard.writeText) return;
       const current = await clipboard.readText();
       if (String(current || "").trim() !== key) return;
@@ -179,11 +223,12 @@
 
     function explainMiss(type, popup) {
       const live = popup && !popup.closed ? popup : null;
-      stop();
       if (type === "not_permitted") {
+        abandon();
         setStatus(STATUS_NOT_PERMITTED);
         return;
       }
+      stop();
       let opened = false;
       if (live) {
         try {
@@ -196,53 +241,78 @@
       setStatus(STATUS_MISS);
     }
 
+    /**
+     * @returns {Promise<"saved" | "marker" | "empty" | "denied" | "idle">}
+     */
     async function pull() {
-      if (!armed || busy) return false;
-      const text = await readClipboard();
-      if (text == null || !armed || busy) return false;
-      const clip = classifyHandoffClip(text);
-      if (clip.type === "key") {
-        await deliverKey(clip.key);
-        return true;
+      if (!armed || busy || reading) return "idle";
+      reading = true;
+      try {
+        const text = await readClipboard();
+        if (!armed || busy) return "idle";
+        if (text == null) return "denied";
+        const clip = classifyHandoffClip(text);
+        if (clip.type === "key") {
+          await deliverKey(clip.key);
+          return "saved";
+        }
+        if (clip.type === "nothing") return "empty";
+        explainMiss(clip.type, armed ? armed.popup : null);
+        return "marker";
+      } finally {
+        reading = false;
       }
-      if (clip.type === "nothing") return false;
-      const popup = armed ? armed.popup : null;
-      explainMiss(clip.type, popup);
-      return true;
     }
 
-    async function openTab() {
-      let target = QUICKSTART_URL;
-      let oauth = false;
-      try {
-        const oauthUrl = await createHandoffUrl();
-        if (oauthUrl) {
-          target = oauthUrl;
-          oauth = true;
-        }
-      } catch (_) {}
-      const popup = window.open(target, "aac-elevenlabs-key");
+    /** Open a blank tab in this tap, then send it to ElevenLabs. */
+    async function begin() {
+      const popup = global.window.open("about:blank", "aac-elevenlabs-key");
       const opened = !!(popup && !popup.closed);
-      arm(opened ? popup : null);
-      if (opened) setOpenLink("");
+      const target = await handoffTarget();
+      const oauth = target.indexOf(HANDOFF_AUTHORIZE_URL) === 0;
+      if (!opened) {
+        arm(null);
+        setOpenLink(target);
+        setStatus(STATUS_BLOCKED);
+        return;
+      }
+      let moved = false;
+      try {
+        popup.location.href = target;
+        moved = true;
+      } catch (_) {}
+      arm(popup);
+      if (moved) setOpenLink("");
       else setOpenLink(target);
-      setStatus(!opened ? STATUS_BLOCKED : (oauth ? STATUS_SIGN_IN : STATUS_QUICKSTART));
+      setStatus(oauth ? STATUS_SIGN_IN : STATUS_QUICKSTART);
+    }
+
+    /** Read the clipboard from this tap. Do not open another tab. */
+    async function resume() {
+      if (!armed) arm(null);
+      setStatus(STATUS_LOOKING);
+      const found = await pull();
+      if (found === "saved" || found === "marker" || !armed) return;
+      if (found === "denied") {
+        setStatus(STATUS_TAP_SAVE);
+        return;
+      }
+      if (found !== "empty") return;
+      const popup = armed.popup;
+      if (!(popup && !popup.closed)) setOpenLink(await handoffTarget());
+      setStatus(STATUS_MISSING);
     }
 
     /**
-     * Open the ElevenLabs tab when it is not already open, then read the clipboard.
+     * First tap opens ElevenLabs. A later tap reads the copied key.
      * Progress stays in the status line. The button label does not change.
      */
     async function activate() {
       if (busy || opening) return;
       opening = true;
       try {
-        const already = !!(armed && armed.popup && !armed.popup.closed);
-        if (already) setStatus(STATUS_LOOKING);
-        else await openTab();
-        const found = await pull();
-        if (found || !armed || !already) return;
-        setStatus(STATUS_MISSING);
+        if (armed || isPending()) await resume();
+        else await begin();
       } finally {
         opening = false;
       }
@@ -250,23 +320,28 @@
 
     async function finish(key) {
       const popup = armed && armed.popup;
-      const wasArmed = !!armed;
+      const wasPending = !!armed || isPending();
       stop();
+      clearPending();
       if (popup && !popup.closed) {
         try { popup.close(); } catch (_) {}
       }
-      if (!wasArmed) return;
+      if (!wasPending) return;
       try { await clearClipboard(key); } catch (_) {}
     }
 
     return {
       activate,
       stop,
+      abandon,
       finish,
       setStatus,
-      clearClipboard
+      clearClipboard,
+      restorePendingStatus
     };
   }
 
-  global.AacElevenHandoff = { create };
+  const api = { create };
+  global.AacElevenHandoff = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,5 +1,5 @@
 /* AAC Workspace service worker — offline shell + app assets */
-const CACHE_NAME = "aac-workspace-v112";
+const CACHE_NAME = "aac-workspace-v114";
 const PRECACHE = [
   "./",
   "./index.html",
