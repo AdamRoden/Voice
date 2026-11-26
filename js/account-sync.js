@@ -59,6 +59,7 @@
     "aac_voice_language_filter",
     "aac_eleven_voice_tag",
     "aac_voice_styles",
+    "aac_voice_tags",
     "voice_predict_personal_v1",
     "voice_predict_personal_text_v1"
   ];
@@ -169,9 +170,8 @@
   }
 
   /**
-   * Built-in boards and no personal speech, style list, or chosen style.
-   * A missing style catalog is the local default and is not personal.
-   * The catalog is one JSON value: styles, favorites, and whether none is starred.
+   * Built-in boards and no personal speech, style list, tag list, or chosen style.
+   * A missing style or tag catalog is the local default and is not personal.
    */
   function deviceLooksFresh(keys) {
     const src = keys || {};
@@ -182,6 +182,7 @@
     if (predictHasLearning(src.voice_predict_personal_v1)) return false;
     if (chatsHaveUserText(src.aac_chats)) return false;
     if (String(src.aac_voice_styles || "").trim()) return false;
+    if (String(src.aac_voice_tags || "").trim()) return false;
     if (String(src.aac_eleven_voice_tag || "").trim()) return false;
     return true;
   }

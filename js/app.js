@@ -128,6 +128,7 @@
     const Piper = window.AacPiper;
     const SpeechEngines = window.AacSpeechEngines;
     const VoiceStylesApi = window.AacVoiceStyles;
+    const VoiceTagsApi = window.AacVoiceTags;
     const VoicesFilters = window.AacVoicesFilters;
     const VoicesPanel = window.AacVoicesPanel;
     const VoicesControllerApi = window.AacVoicesController;
@@ -155,6 +156,7 @@
     requireModule("AacElevenKey", ElevenKeyApi);
     requireModule("AacPiper", Piper);
     requireModule("AacVoiceStyles", VoiceStylesApi);
+    requireModule("AacVoiceTags", VoiceTagsApi);
     requireModule("AacVoicesFilters", VoicesFilters);
     requireModule("AacVoicesPanel", VoicesPanel);
     requireModule("AacVoicesController", VoicesControllerApi);
@@ -235,6 +237,8 @@
     let HistoryUi = null;
     /** @type {ReturnType<typeof ComposeApi.createDisplay>|null} */
     let ComposeDisplay = null;
+    /** @type {ReturnType<typeof VoiceTagsApi.create>|null} */
+    let VoiceTags = null;
     let currentFontSize = parseInt(lsGet("aac_font_size", "28"), 10) || 28;
     let currentTheme = lsGet("aac_theme", "system") || "system";
     let customAccentColor = lsGet("aac_accent_color", "") || "";
@@ -428,13 +432,11 @@
       isPortraitLayout() { return Shell ? Shell.isPortraitLayout() : window.matchMedia(PORTRAIT_LAYOUT_MQ).matches; },
       closePortraitSidebar() { Shell?.closePortraitSidebar(); },
       isLeftSidebarOpen() { return Shell ? Shell.isLeftSidebarOpen() : true; },
-      setLeftSidebarOpen(...a) { Shell?.setLeftSidebarOpen(...a); },
       openModal(id) { Shell?.openModal(id); },
       closeModals() { Shell?.closeModals(); },
       applyTheme(theme) { Shell?.applyTheme(theme); },
       applyAccentColor(c, o) { Shell?.applyAccentColor(c, o); },
       setSidebarOpen(...a) { Shell?.setSidebarOpen(...a); },
-      switchSidebarTab(...a) { return Shell?.switchSidebarTab(...a); },
       isCoachDismissed() { return Shell ? Shell.isCoachDismissed() : true; },
       showCoach() { Shell?.showCoach(); }
     };
@@ -487,7 +489,9 @@
       setSavedSelection: (sel) => { savedDisplaySelection = sel; },
       getCurrentFontSize: () => currentFontSize,
       insertChunk: (chunk) => composeInsert(chunk),
-      canInsertTag
+      canInsertTag,
+      listSavedTags: () => (VoiceTags ? VoiceTags.names() : null),
+      persistSavedTags: (tags) => { if (VoiceTags) VoiceTags.replaceFromNames(tags); }
     });
     const syncComposeStrip = () => ComposeDisplay.syncComposeStrip();
     const getDisplayCaretRange = () => ComposeDisplay.getDisplayCaretRange();
@@ -711,7 +715,8 @@
         }
       },
       onVoicesPanelDismiss: (opts) => Voices?.closeVoicesPanel?.(opts),
-      closeVoiceStyles: () => !!(Voices && Voices.closeVoiceStyles && Voices.closeVoiceStyles())
+      closeVoiceStyles: () => !!(Voices && Voices.closeVoiceStyles && Voices.closeVoiceStyles()),
+      closeVoiceTags: () => !!(VoiceTags && VoiceTags.close && VoiceTags.close())
     });
     Shell.bind();
 
@@ -802,7 +807,7 @@
       isFeatButtonInsert: () => Features.get("buttonInsert"),
       closePortraitSidebar: () => ports.closePortraitSidebar(),
       isLeftSidebarOpen: () => ports.isLeftSidebarOpen(),
-      setLeftSidebarOpen: (...a) => ports.setLeftSidebarOpen(...a),
+      setSidebarOpen: (...a) => ports.setSidebarOpen(...a),
       insertTextAtDisplayCaret,
       setColorField: (...a) => ColorPickerApi.setFieldColor(...a),
       getColorField: (...a) => ColorPickerApi.getFieldColor(...a),
@@ -1012,11 +1017,20 @@
         syncInsertTagChrome();
         if (Compose?.isOpen?.()) Compose.render();
       },
-      switchSidebarTab: (tab, expand, opts) => Shell?.switchSidebarTab?.(tab, expand, opts),
+      showMain: (tab, opts) => Shell?.showMain?.(tab, opts),
       VoiceStyles: VoiceStylesApi,
       setVoiceStylesOpen: (open) => !!(Shell && Shell.setVoiceStylesOpen && Shell.setVoiceStylesOpen(open)),
       isVoiceStylesOpen: () => !!(Shell && Shell.isVoiceStylesOpen && Shell.isVoiceStylesOpen())
     });
+    VoiceTags = VoiceTagsApi.create({
+      lsGet,
+      lsSet,
+      insertBracketTag: (name) => ComposeDisplay?.insertBracketTag?.(name),
+      showBoard: () => Shell?.showMain?.("topics"),
+      setOpen: (open) => !!(Shell && Shell.setVoiceTagsOpen && Shell.setVoiceTagsOpen(open)),
+      isOpen: () => !!(Shell && Shell.isVoiceTagsOpen && Shell.isVoiceTagsOpen())
+    });
+    VoiceTags.bind();
     Voices.bind();
     ElevenKey.promptOnLoad();
     Output.bind();

@@ -5,28 +5,11 @@
 (function (global) {
   "use strict";
 
-  const DEFAULT_SAVED_TAGS = [
-    "laugh", "cry", "burp", "loud", "soft", "sing",
-    "english accent", "irish accent", "pirate accent"
-  ];
-  const SAVED_TAGS_STORAGE_KEY = "aac_saved_tags";
-
   function parseTagsList(str) {
     return String(str || "")
       .split(",")
       .map((t) => t.trim())
       .filter(Boolean);
-  }
-
-  function listSavedTags() {
-    try {
-      const raw = localStorage.getItem(SAVED_TAGS_STORAGE_KEY);
-      if (raw == null || raw === "") return DEFAULT_SAVED_TAGS.slice();
-      const parsed = parseTagsList(raw);
-      return parsed.length ? parsed : DEFAULT_SAVED_TAGS.slice();
-    } catch (_) {
-      return DEFAULT_SAVED_TAGS.slice();
-    }
   }
 
   /**
@@ -62,7 +45,7 @@
     }
 
     const displayInput = d.displayInput;
-    let savedTagsList = listSavedTags();
+    let savedTagsList = [];
     let savedTagsInputTimer = null;
 
     // ---- Undo / redo (owns history; raw paint stays d.setText) ----
@@ -370,11 +353,18 @@
       d.focusDisplayInput();
     }
 
+    function readSavedTags() {
+      if (typeof d.listSavedTags === "function") {
+        const listed = d.listSavedTags();
+        if (Array.isArray(listed)) return listed.slice();
+      }
+      return savedTagsList.slice();
+    }
+
     function persistSavedTags(tags) {
-      savedTagsList = Array.isArray(tags) ? tags.slice() : [];
-      try {
-        localStorage.setItem(SAVED_TAGS_STORAGE_KEY, savedTagsList.join(", "));
-      } catch (_) {}
+      const incoming = Array.isArray(tags) ? tags.slice() : [];
+      if (typeof d.persistSavedTags === "function") d.persistSavedTags(incoming);
+      savedTagsList = readSavedTags();
     }
 
     function tagsListToText(tags) {
@@ -406,7 +396,7 @@
 
     function openTagInsertModal() {
       if (typeof d.canInsertTag === "function" && !d.canInsertTag()) return;
-      savedTagsList = listSavedTags();
+      savedTagsList = readSavedTags();
       const savedInput = document.getElementById("saved-tags-input");
       if (savedInput) savedInput.value = tagsListToText(savedTagsList);
       renderTagInsertGrid(savedTagsList);
@@ -433,6 +423,7 @@
       clearTimeout(savedTagsInputTimer);
       savedTagsInputTimer = setTimeout(() => {
         persistSavedTags(tags);
+        renderTagInsertGrid(savedTagsList);
       }, 250);
     }
 
@@ -484,6 +475,7 @@
         const input = document.getElementById("saved-tags-input");
         if (!input) return;
         persistSavedTags(parseTagsList(input.value));
+        input.value = tagsListToText(savedTagsList);
         renderTagInsertGrid(savedTagsList);
       });
       document.getElementById("insert-tag-btn")?.addEventListener("click", () => openTagInsertModal());

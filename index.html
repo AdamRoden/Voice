@@ -27,8 +27,8 @@
   <!-- In-flow layout only: shell (sidebar+main) over full-width OSK. Modals stay outside. -->
   <div class="app-layout">
   <div class="app-shell">
-  <!-- Dual sidebars (landscape: left topics | main | right utils). #sidebar wraps both for portrait drawer. -->
-  <div class="sidebar-drawer" id="sidebar" data-panel="topics">
+  <!-- Topics sidebar. Portrait: this drawer. Voice, History, and Settings sit at the bottom. -->
+  <div class="sidebar-drawer" id="sidebar">
     <!-- ==================== LEFT: TOPICS ==================== -->
     <aside class="sidebar sidebar-left collapsed" id="sidebar-left" aria-label="Topics">
       <div class="sidebar-header">
@@ -48,152 +48,16 @@
           <div id="topics-list"></div>
         </div>
       </div>
-      <!-- Landscape collapsed: topic icons only -->
+      <!-- Landscape collapsed: topic icons, then Voice / History / Settings -->
       <nav class="sidebar-topics-rail" id="topics-rail" aria-label="Topics"></nav>
-    </aside>
-
-    <!-- ==================== RIGHT: VOICE / HISTORY ==================== -->
-    <aside class="sidebar sidebar-right" id="sidebar-right" aria-label="Workspace tools">
-      <div class="sidebar-header">
-        <button class="logo-btn" id="toggle-sidebar-right-btn" type="button" title="Toggle sidebar" aria-label="Toggle sidebar">
-          <img class="app-logo" src="icon.png" width="24" height="24" alt="">
-          <span class="logo-text" id="sidebar-section-title">Voice</span>
-        </button>
-        <button class="icon-btn sidebar-collapse-btn" id="sidebar-right-collapse-btn" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">
-          <span class="material-symbols-outlined">close</span>
-        </button>
-      </div>
-
-      <div class="sidebar-content" id="sidebar-right-content">
-        <!-- Voice Tab Content -->
-        <div id="tab-content-voice" class="tab-content active">
-          <div class="sidebar-setting-group">
-            <label>Voice</label>
-            <button class="status-btn" id="open-voices" type="button" title="Select voice model and voice">
-              <span class="status-btn-text" id="selected-voice-summary">Select Voice...</span>
-              <span class="material-symbols-outlined icon-small">chevron_right</span>
-            </button>
-            <div class="piper-progress" id="piper-download-progress" hidden>
-              <div class="piper-progress-meta">
-                <span class="piper-progress-label" id="piper-download-label">Downloading voice model…</span>
-                <span class="piper-progress-pct" id="piper-download-pct">0%</span>
-              </div>
-              <div class="piper-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="piper-download-track">
-                <div class="piper-progress-bar" id="piper-download-bar"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="sidebar-setting-group" id="voice-tag-group" hidden>
-            <label for="voice-tag-input">Style</label>
-            <div class="voice-style-field">
-              <div class="voice-style-input">
-                <input type="text" id="voice-tag-input" placeholder="None" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="voice-tag-hint">
-                <button type="button" class="voice-style-clear" id="voice-style-clear-btn" title="Clear style" aria-label="Clear style">
-                  <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                </button>
-              </div>
-              <button type="button" class="icon-btn voice-style-edit-btn" id="voice-style-edit-btn" title="Edit styles" aria-label="Edit styles" aria-expanded="false" aria-controls="voice-styles-form">
-                <span class="material-symbols-outlined">edit</span>
-              </button>
-            </div>
-            <div class="voice-style-list" id="voice-tag-list" role="listbox" aria-label="Favorite styles"></div>
-            <p class="setting-hint" id="voice-style-empty" hidden>No favorites yet. Edit to star styles for this list.</p>
-            <p class="setting-hint" id="voice-tag-hint">Sent as [style] on every breath, so it lasts the whole line. The X clears it to none. Enter speaks.</p>
-          </div>
-
-          <div class="sidebar-setting-group">
-            <label for="volume-slider"><span>Amplifier</span><span id="val-volume">100%</span></label>
-            <div class="range-field" style="--range-mark: 0;">
-              <input type="range" id="volume-slider" min="1" max="5" step="1" value="1" aria-label="Amplifier" aria-valuemin="1" aria-valuemax="5" list="volume-default-mark">
-              <span class="range-default-tick" title="Default (100%)" aria-hidden="true"></span>
-            </div>
-            <datalist id="volume-default-mark"><option value="1" label="Default"></option></datalist>
-          </div>
-          <div class="sidebar-setting-group">
-            <label for="speed-slider"><span>Speech Speed</span><span id="val-speed">1.00</span></label>
-            <div class="range-field" style="--range-mark: 0.333333;">
-              <input type="range" id="speed-slider" min="0.5" max="2.0" step="0.1" value="1.0" aria-label="Speech Speed" list="speed-default-mark">
-              <span class="range-default-tick" title="Default (1.00)" aria-hidden="true"></span>
-            </div>
-            <datalist id="speed-default-mark"><option value="1.0" label="Default"></option></datalist>
-          </div>
-          <div class="sidebar-setting-group">
-            <label for="pitch-slider"><span>Pitch</span><span id="val-pitch">1.00</span></label>
-            <div class="range-field" style="--range-mark: 0.333333;">
-              <input type="range" id="pitch-slider" min="0.5" max="2.0" step="0.1" value="1.0" aria-label="Pitch" aria-valuemin="0.5" aria-valuemax="2" list="pitch-default-mark">
-              <span class="range-default-tick" title="Default (1.00)" aria-hidden="true"></span>
-            </div>
-            <datalist id="pitch-default-mark"><option value="1.0" label="Default"></option></datalist>
-          </div>
-          <div class="voices-panel" id="voices-panel" aria-hidden="true">
-            <div class="voices-panel-header">
-              <h2 class="voices-panel-title">Select Voice</h2>
-              <button class="icon-btn" id="close-voices-panel-btn" type="button" title="Close Panel">
-                <span class="material-symbols-outlined">close</span>
-              </button>
-            </div>
-
-            <div class="voices-panel-model">
-              <label class="voices-panel-model-label" for="model-select">Voice model</label>
-              <select id="model-select" title="Voice model" aria-label="Voice model">
-                <option value="browser_tts">Local Browser (Utterance)</option>
-                <option value="piper_tts">Piper (Local Neural)</option>
-                <option value="eleven_v4_turbo">ElevenLabs v4 Turbo</option>
-              </select>
-            </div>
-
-            <div class="voice-toolbar-row">
-              <div class="voice-search-box">
-                <span class="material-symbols-outlined search-icon">search</span>
-                <input type="text" id="voice-search-input" placeholder="Search…" aria-label="Search voices">
-              </div>
-              <label class="voice-filter-wrap voice-filter-wrap--lang" for="voice-language-filter">
-                <span class="sr-only">Language</span>
-                <select id="voice-language-filter" title="Filter by language" aria-label="Filter voices by language">
-                  <option value="all">All languages</option>
-                </select>
-              </label>
-              <label class="voice-filter-wrap voice-filter-wrap--gender" for="voice-gender-filter">
-                <span class="sr-only">Gender</span>
-                <select id="voice-gender-filter" title="Filter by gender" aria-label="Filter voices by gender">
-                  <option value="all">All</option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                </select>
-              </label>
-            </div>
-
-            <div id="voice-list-browser" class="voice-list"></div>
-            <div id="voice-list-eleven" class="voice-list"></div>
-            <div id="voice-list-piper" class="voice-list"></div>
-          </div>
-        </div>
-
-        <!-- History Tab Content -->
-        <div id="tab-content-history" class="tab-content">
-          <div class="history-search-box">
-            <span class="material-symbols-outlined search-icon">search</span>
-            <input type="text" id="history-search-input" placeholder="Search speech history..." aria-label="Search speech history">
-          </div>
-          <div class="history-list" id="audio-history"></div>
-          <button class="clear-history-btn" id="clear-history-btn" type="button">Clear All History</button>
-        </div>
-
-      </div>
-
-      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Sidebar">
-        <button type="button" class="sidebar-nav-btn active" data-nav="voice" id="nav-voice" title="Voice" aria-label="Voice" aria-current="page">
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Voice, history, and settings">
+        <button type="button" class="sidebar-nav-btn" data-nav="voice" id="nav-voice" title="Voice" aria-label="Voice" aria-pressed="false">
           <span class="material-symbols-outlined">record_voice_over</span>
           <span class="sidebar-nav-label">Voice</span>
         </button>
-        <button type="button" class="sidebar-nav-btn" data-nav="history" id="nav-history" title="History" aria-label="History">
+        <button type="button" class="sidebar-nav-btn" data-nav="history" id="nav-history" title="History" aria-label="History" aria-pressed="false">
           <span class="material-symbols-outlined">history</span>
           <span class="sidebar-nav-label">History</span>
-        </button>
-        <button type="button" class="sidebar-nav-btn portrait-only" data-nav="topics" id="nav-topics" title="Topics" aria-label="Topics">
-          <span class="material-symbols-outlined">folder</span>
-          <span class="sidebar-nav-label">Topics</span>
         </button>
         <button type="button" class="sidebar-nav-btn" data-nav="settings" id="nav-settings" title="Settings" aria-label="Settings" aria-pressed="false">
           <span class="material-symbols-outlined">settings</span>
@@ -281,6 +145,143 @@
       </div>
     </div>
     </div>
+    <section class="settings-form" id="voice-form" hidden tabindex="-1" aria-labelledby="voice-form-title">
+      <div class="settings-form-header">
+        <h1 class="settings-form-title" id="voice-form-title">Voice</h1>
+        <button type="button" class="icon-btn" id="voice-close-btn" title="Close voice" aria-label="Close voice">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="settings-form-scroll" id="voice-form-body">
+        <div class="sidebar-setting-group">
+          <label>Voice</label>
+          <button class="status-btn" id="open-voices" type="button" title="Select voice model and voice">
+            <span class="status-btn-text" id="selected-voice-summary">Select Voice...</span>
+            <span class="material-symbols-outlined icon-small">chevron_right</span>
+          </button>
+          <div class="piper-progress" id="piper-download-progress" hidden>
+            <div class="piper-progress-meta">
+              <span class="piper-progress-label" id="piper-download-label">Downloading voice model…</span>
+              <span class="piper-progress-pct" id="piper-download-pct">0%</span>
+            </div>
+            <div class="piper-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="piper-download-track">
+              <div class="piper-progress-bar" id="piper-download-bar"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="voice-columns" id="voice-columns">
+          <div class="sidebar-setting-group" id="voice-tag-group" hidden>
+            <label for="voice-tag-input">Style</label>
+            <div class="voice-style-field">
+              <div class="voice-style-input">
+                <input type="text" id="voice-tag-input" placeholder="None" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-describedby="voice-tag-hint">
+                <button type="button" class="voice-style-clear" id="voice-style-clear-btn" title="Clear style" aria-label="Clear style">
+                  <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </button>
+              </div>
+              <button type="button" class="icon-btn voice-style-edit-btn" id="voice-style-edit-btn" title="Edit styles" aria-label="Edit styles" aria-expanded="false" aria-controls="voice-styles-form">
+                <span class="material-symbols-outlined">edit</span>
+              </button>
+            </div>
+            <div class="voice-style-list" id="voice-tag-list" role="listbox" aria-label="Favorite styles"></div>
+            <p class="setting-hint" id="voice-style-empty" hidden>No favorites yet. Edit to star styles for this list.</p>
+            <p class="setting-hint" id="voice-tag-hint">Sent as [style] on every breath, so it lasts the whole line. The X clears it to none. Enter speaks.</p>
+          </div>
+          <div class="sidebar-setting-group" id="voice-insert-tag-group">
+            <div class="voice-column-head">
+              <label id="voice-insert-tag-label">Tags</label>
+              <button type="button" class="icon-btn voice-style-edit-btn" id="voice-tag-edit-btn" title="Edit tags" aria-label="Edit tags" aria-expanded="false" aria-controls="voice-tags-form">
+                <span class="material-symbols-outlined">edit</span>
+              </button>
+            </div>
+            <div class="voice-style-list" id="voice-insert-tag-list" role="listbox" aria-labelledby="voice-insert-tag-label"></div>
+            <p class="setting-hint" id="voice-tag-empty" hidden>No favorites yet. Edit to star tags for this list.</p>
+            <p class="setting-hint" id="voice-insert-tag-hint">A tap inserts [tag] at the cursor.</p>
+          </div>
+        </div>
+
+        <div class="sidebar-setting-group">
+          <label for="volume-slider"><span>Amplifier</span><span id="val-volume">100%</span></label>
+          <div class="range-field" style="--range-mark: 0;">
+            <input type="range" id="volume-slider" min="1" max="5" step="1" value="1" aria-label="Amplifier" aria-valuemin="1" aria-valuemax="5" list="volume-default-mark">
+            <span class="range-default-tick" title="Default (100%)" aria-hidden="true"></span>
+          </div>
+          <datalist id="volume-default-mark"><option value="1" label="Default"></option></datalist>
+        </div>
+        <div class="sidebar-setting-group">
+          <label for="speed-slider"><span>Speech Speed</span><span id="val-speed">1.00</span></label>
+          <div class="range-field" style="--range-mark: 0.333333;">
+            <input type="range" id="speed-slider" min="0.5" max="2.0" step="0.1" value="1.0" aria-label="Speech Speed" list="speed-default-mark">
+            <span class="range-default-tick" title="Default (1.00)" aria-hidden="true"></span>
+          </div>
+          <datalist id="speed-default-mark"><option value="1.0" label="Default"></option></datalist>
+        </div>
+        <div class="sidebar-setting-group">
+          <label for="pitch-slider"><span>Pitch</span><span id="val-pitch">1.00</span></label>
+          <div class="range-field" style="--range-mark: 0.333333;">
+            <input type="range" id="pitch-slider" min="0.5" max="2.0" step="0.1" value="1.0" aria-label="Pitch" aria-valuemin="0.5" aria-valuemax="2" list="pitch-default-mark">
+            <span class="range-default-tick" title="Default (1.00)" aria-hidden="true"></span>
+          </div>
+          <datalist id="pitch-default-mark"><option value="1.0" label="Default"></option></datalist>
+        </div>
+      </div>
+      <div class="voices-panel" id="voices-panel" aria-hidden="true">
+        <div class="voices-panel-header">
+          <h2 class="voices-panel-title">Select Voice</h2>
+          <button class="icon-btn" id="close-voices-panel-btn" type="button" title="Close Panel">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="voices-panel-model">
+          <label class="voices-panel-model-label" for="model-select">Voice model</label>
+          <select id="model-select" title="Voice model" aria-label="Voice model">
+            <option value="browser_tts">Local Browser (Utterance)</option>
+            <option value="piper_tts">Piper (Local Neural)</option>
+            <option value="eleven_v4_turbo">ElevenLabs v4 Turbo</option>
+          </select>
+        </div>
+        <div class="voice-toolbar-row">
+          <div class="voice-search-box">
+            <span class="material-symbols-outlined search-icon">search</span>
+            <input type="text" id="voice-search-input" placeholder="Search…" aria-label="Search voices">
+          </div>
+          <label class="voice-filter-wrap voice-filter-wrap--lang" for="voice-language-filter">
+            <span class="sr-only">Language</span>
+            <select id="voice-language-filter" title="Filter by language" aria-label="Filter voices by language">
+              <option value="all">All languages</option>
+            </select>
+          </label>
+          <label class="voice-filter-wrap voice-filter-wrap--gender" for="voice-gender-filter">
+            <span class="sr-only">Gender</span>
+            <select id="voice-gender-filter" title="Filter by gender" aria-label="Filter voices by gender">
+              <option value="all">All</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </label>
+        </div>
+        <div id="voice-list-browser" class="voice-list"></div>
+        <div id="voice-list-eleven" class="voice-list"></div>
+        <div id="voice-list-piper" class="voice-list"></div>
+      </div>
+    </section>
+    <section class="settings-form" id="history-form" hidden tabindex="-1" aria-labelledby="history-form-title">
+      <div class="settings-form-header">
+        <h1 class="settings-form-title" id="history-form-title">History</h1>
+        <button type="button" class="icon-btn" id="history-close-btn" title="Close history" aria-label="Close history">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="settings-form-scroll history-form-body">
+        <div class="history-search-box">
+          <span class="material-symbols-outlined search-icon">search</span>
+          <input type="text" id="history-search-input" placeholder="Search speech history..." aria-label="Search speech history">
+        </div>
+        <div class="history-list" id="audio-history"></div>
+        <button class="clear-history-btn" id="clear-history-btn" type="button">Clear All History</button>
+      </div>
+    </section>
     <section class="settings-form" id="settings-form" hidden tabindex="-1" aria-labelledby="settings-form-title">
       <div class="settings-form-header">
         <h1 class="settings-form-title" id="settings-form-title">Settings</h1>
@@ -295,7 +296,7 @@
       <div class="settings-form-scroll">
           <div class="settings-body">
             <div class="modal-description settings-section-label">Account</div>
-            <div class="modal-description settings-section-hint" id="account-hint">Sign in with Google or email to use your boards, voices, styles, and settings on another device. The speaker stays on this device.</div>
+            <div class="modal-description settings-section-hint" id="account-hint">Sign in with Google or email to use your boards, voices, styles, tags, and settings on another device. The speaker stays on this device.</div>
             <div id="account-setup" class="account-block" hidden>
               <div class="modal-description">Add a Web app in Firebase project voice-1d8a8 and paste its API key. Also turn on Email/Password, create Firestore, and publish firestore.rules.</div>
               <input id="account-api-key" class="modal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Web API key" aria-label="Firebase web API key">
@@ -325,7 +326,7 @@
                 <span class="account-avatar" id="account-avatar" aria-hidden="true"></span>
                 <div class="account-email-line" id="account-email-line"></div>
               </div>
-              <div class="modal-description">Boards, history, voices, styles, and your ElevenLabs key are saved to this account.</div>
+              <div class="modal-description">Boards, history, voices, styles, tags, and your ElevenLabs key are saved to this account.</div>
               <div class="account-actions">
                 <button type="button" class="tool-btn" id="account-sync">Sync now</button>
                 <button type="button" class="tool-btn" id="account-signout">Sign out</button>
@@ -466,6 +467,11 @@
               <div class="help-topic is-active">Home</div>
               <div class="help-topic">Food</div>
               <div class="help-topic">Places</div>
+              <div class="help-nav">
+                <span class="help-nav-btn"><span class="material-symbols-outlined">record_voice_over</span>Voice</span>
+                <span class="help-nav-btn"><span class="material-symbols-outlined">history</span>History</span>
+                <span class="help-nav-btn"><span class="material-symbols-outlined">settings</span>Settings</span>
+              </div>
             </div>
             <div class="help-main">
               <div class="help-canvas">
@@ -481,30 +487,17 @@
                 <span class="help-mini-btn help-mini-speak" title="Speak"><span class="material-symbols-outlined">volume_up</span></span>
               </div>
             </div>
-            <div class="help-rail help-rail-tools">
-              <div class="help-rail-head">
-                <span class="material-symbols-outlined">record_voice_over</span>
-                Voice
-              </div>
-              <div class="help-voice is-active">In use</div>
-              <div class="help-voice">More</div>
-              <div class="help-nav">
-                <span class="help-nav-btn is-active"><span class="material-symbols-outlined">record_voice_over</span>Voice</span>
-                <span class="help-nav-btn"><span class="material-symbols-outlined">history</span>History</span>
-                <span class="help-nav-btn"><span class="material-symbols-outlined">settings</span>Settings</span>
-              </div>
-            </div>
           </div>
           <div class="modal-description settings-section-label">Layout</div>
-          <div class="modal-description settings-section-hint">Topics on the left. Voice and History on the right. Settings opens in this main area. Portrait: the logo opens the drawer. Tap empty space on the top bar to slim it.</div>
+          <div class="modal-description settings-section-hint">Topics on the left, with Voice, History, and Settings along the bottom. Those open in this main area. Portrait: the logo opens the drawer. Tap empty space on the top bar to slim it.</div>
           <div class="modal-description settings-section-label">Topics</div>
           <div class="modal-description settings-section-hint">Tap a topic to use it. Tap it again to open its list. Sound buttons play their audio.</div>
           <div class="modal-description settings-section-label">Message</div>
           <div class="modal-description settings-section-hint"><span class="material-symbols-outlined coach-inline-icon">more_horiz</span> Actions holds <span class="material-symbols-outlined coach-inline-icon">push_pin</span> Pin, <span class="material-symbols-outlined coach-inline-icon">replay</span> Replay, and <span class="material-symbols-outlined coach-inline-icon">close</span> Clear or <span class="material-symbols-outlined coach-inline-icon">add</span> Insert tag when that button is off. Insert tag is ElevenLabs only. <span class="material-symbols-outlined coach-inline-icon">volume_up</span> Speak, or Enter, makes new speech. Replay plays the saved clip. The on-screen keyboard is in Settings.</div>
           <div class="modal-description settings-section-label">ElevenLabs</div>
-          <div class="modal-description settings-section-hint">No key yet: closing Help asks for one. <span class="material-symbols-outlined coach-inline-icon">key</span> Link to ElevenLabs saves it and opens the voice list. Style, under the voice, is sent in brackets on every breath. Edit opens the full list. Starred styles stay under the box. Enter speaks. The X, or Clear on the styles page, sets it to none.</div>
+          <div class="modal-description settings-section-hint">No key yet: closing Help asks for one. <span class="material-symbols-outlined coach-inline-icon">key</span> Link to ElevenLabs saves it and opens the voice list. Style, under the voice, is sent in brackets on every breath. Tags sit beside it. A tap inserts [tag] at the cursor. Edit opens the full list. Starred names stay under the voice. Enter speaks. The X, or Clear on the styles page, sets the style to none.</div>
           <div class="modal-description settings-section-label">Account</div>
-          <div class="modal-description settings-section-hint">In Settings, sign in with Google or email to save boards, voices, styles, and the ElevenLabs key. Another device can sign in and use them. Speaker choice stays on this device.</div>
+          <div class="modal-description settings-section-hint">In Settings, sign in with Google or email to save boards, voices, styles, tags, and the ElevenLabs key. Another device can sign in and use them. Speaker choice stays on this device.</div>
           <div class="modal-description settings-section-label">Shortcuts</div>
           <div class="modal-description settings-section-hint">Keys are on the button tooltips. The full list is below.</div>
           <button type="button" class="status-btn help-hotkeys-btn" id="help-hotkeys-btn">
@@ -534,6 +527,25 @@
           <p class="setting-hint voice-styles-status" id="voice-styles-status" role="status"></p>
           <p class="setting-hint voice-styles-note">Star a style to list it under the voice box. New styles start starred. Trash removes a style. Clear sets the voice to none.</p>
           <div id="voice-styles-editor-list" class="voice-styles-editor-list" role="list" aria-label="All styles"></div>
+        </div>
+      </section>
+    </div>
+    <div class="voice-styles-cover" id="voice-tags-cover" hidden>
+      <section class="settings-form" id="voice-tags-form" tabindex="-1" aria-labelledby="voice-tags-title">
+        <div class="settings-form-header">
+          <h1 class="settings-form-title" id="voice-tags-title">Tags</h1>
+          <button type="button" class="icon-btn" id="voice-tags-close-btn" title="Close tags" aria-label="Close tags">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="settings-form-scroll">
+          <div class="voice-styles-add">
+            <input type="text" id="voice-tag-add-input" class="modal-input" maxlength="40" placeholder="New tag" aria-label="New tag" autocomplete="off" spellcheck="false" enterkeyhint="done">
+            <button type="button" class="tool-btn" id="voice-tag-add-btn">Add</button>
+          </div>
+          <p class="setting-hint voice-styles-status" id="voice-tags-status" role="status"></p>
+          <p class="setting-hint voice-styles-note">Star a tag to list it under the voice box. New tags start starred. Trash removes a tag. A tap inserts [tag] at the cursor.</p>
+          <div id="voice-tags-editor-list" class="voice-styles-editor-list" role="list" aria-label="All tags"></div>
         </div>
       </section>
     </div>
@@ -902,6 +914,8 @@
   <script src="js/output-device.js" defer></script>
   <script src="js/speech-playback.js" defer></script>
   <script src="js/voice-styles.js" defer></script>
+  <script src="js/voice-catalog-list.js" defer></script>
+  <script src="js/voice-tags.js" defer></script>
   <script src="js/voices.js" defer></script>
   <script src="js/topics-edit.js" defer></script>
   <script src="js/topics.js" defer></script>

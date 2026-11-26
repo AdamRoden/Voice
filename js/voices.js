@@ -565,7 +565,7 @@ function defaultLoadKeys(storageKey) {
    *   closePortraitSidebar?: () => void,
    *   onVoiceContextChanged?: () => void,
    *   onVoiceTagEnter?: () => void,
-   *   switchSidebarTab?: (tab: string, expand?: boolean, opts?: { focusComposer?: boolean }) => void,
+   *   showMain?: (tab: string, opts?: { replace?: boolean }) => void,
    *   VoiceStyles?: object,
    *   setVoiceStylesOpen?: (open: boolean) => boolean,
    *   isVoiceStylesOpen?: () => boolean
@@ -800,123 +800,42 @@ function defaultLoadKeys(storageKey) {
       return tag ? tag.toLowerCase() : "";
     }
 
-    function setStyleStatus(text) {
-      const el = $("voice-styles-status");
-      if (el) el.textContent = text || "";
-    }
-
-    function syncStyleEditExpanded() {
-      const btn = $("voice-style-edit-btn");
-      if (!btn) return;
-      const open = typeof d.isVoiceStylesOpen === "function" && d.isVoiceStylesOpen();
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-    }
-
-    function paintEditorFavorite(row, catalog) {
-      const label = row.getAttribute("data-style") || "";
-      const star = row.querySelector(".voice-fav-btn");
-      if (!star || !VoiceStyles) return;
-      const fav = VoiceStyles.isFavorite(catalog, label);
-      star.classList.toggle("is-on", fav);
-      star.title = fav ? "Remove from favorites" : "Add to favorites";
-      star.setAttribute("aria-label", (fav ? "Remove " : "Add ") + label + (fav ? " from favorites" : " to favorites"));
-      star.setAttribute("aria-pressed", fav ? "true" : "false");
-      const icon = star.querySelector(".material-symbols-outlined");
-      if (icon) icon.textContent = fav ? "star" : "star_border";
-    }
-
-    function paintEditorSelection(row, selected) {
-      row.classList.toggle("is-selected", selected);
-      const pick = row.querySelector(".voice-style-editor-name");
-      if (!pick) return;
-      pick.title = selected ? "In use" : "Use this style";
-      pick.setAttribute("aria-pressed", selected ? "true" : "false");
-    }
-
-    function syncEditorSelection() {
-      const list = $("voice-styles-editor-list");
-      if (!list || !VoiceStyles) return;
-      if (typeof d.isVoiceStylesOpen !== "function" || !d.isVoiceStylesOpen()) return;
-      const current = currentStyleKey();
-      const rows = list.children;
-      for (let i = 0; i < rows.length; i++) {
-        const row = rows[i];
-        paintEditorSelection(row, VoiceStyles.keyOf(row.getAttribute("data-style") || "") === current);
-      }
-    }
-
-    function appendEditorRow(list, catalog, name, currentKey) {
-      const row = document.createElement("div");
-      row.className = "voice-style-editor-row";
-      row.setAttribute("data-style", name);
-
-      const star = document.createElement("button");
-      star.type = "button";
-      star.className = "voice-fav-btn";
-      const starIcon = document.createElement("span");
-      starIcon.className = "material-symbols-outlined icon-small";
-      star.appendChild(starIcon);
-
-      const pick = document.createElement("button");
-      pick.type = "button";
-      pick.className = "voice-style-editor-name";
-      pick.textContent = name;
-
-      const trash = document.createElement("button");
-      trash.type = "button";
-      trash.className = "icon-btn voice-style-trash";
-      trash.title = "Trash style";
-      trash.setAttribute("aria-label", "Trash " + name);
-      const icon = document.createElement("span");
-      icon.className = "material-symbols-outlined";
-      icon.textContent = "delete";
-      trash.appendChild(icon);
-
-      row.appendChild(star);
-      row.appendChild(pick);
-      row.appendChild(trash);
-      list.appendChild(row);
-      paintEditorFavorite(row, catalog);
-      paintEditorSelection(row, VoiceStyles.keyOf(name) === currentKey);
-      return row;
-    }
-
-    function paintStylesEditor() {
-      const list = $("voice-styles-editor-list");
-      if (!list || !VoiceStyles) return;
-      const catalog = ensureStyleCatalog();
-      const current = currentStyleKey();
-      list.textContent = "";
-      catalog.styles.forEach((name) => appendEditorRow(list, catalog, name, current));
-    }
-
-    function paintVoiceStyleList() {
-      const list = $("voice-tag-list");
-      if (!list || !VoiceStyles) return;
-      const catalog = ensureStyleCatalog();
-      const current = currentStyleKey();
-      const names = catalog.favorites || [];
-      list.textContent = "";
-      names.forEach((name) => {
-        if (VoiceStyles.keyOf(name) === current) return;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "voice-style-option";
-        btn.setAttribute("role", "option");
-        btn.setAttribute("data-style", name);
-        btn.textContent = name;
-        list.appendChild(btn);
-      });
-      const empty = $("voice-style-empty");
-      if (empty) empty.hidden = names.length > 0;
-      syncEditorSelection();
-    }
-
     function saveStyleCatalog(next) {
       styleCatalog = next;
       if (VoiceStyles) lsSet(VOICE_STYLES_STORAGE_KEY, VoiceStyles.serialize(next));
-      paintVoiceStyleList();
     }
+
+    const styleList = (global.AacVoiceCatalogList && VoiceStyles)
+      ? global.AacVoiceCatalogList.create({
+          api: {
+            keyOf: VoiceStyles.keyOf,
+            isFavorite: VoiceStyles.isFavorite,
+            add: VoiceStyles.addStyle,
+            toggleFavorite: VoiceStyles.toggleFavorite,
+            trash: VoiceStyles.trashStyle
+          },
+          dataset: "style",
+          noun: "style",
+          ids: {
+            favorites: "voice-tag-list",
+            empty: "voice-style-empty",
+            editor: "voice-styles-editor-list",
+            status: "voice-styles-status",
+            editBtn: "voice-style-edit-btn",
+            addInput: "voice-style-add-input",
+            addBtn: "voice-style-add-btn",
+            closeBtn: "voice-styles-close-btn"
+          },
+          getCatalog: ensureStyleCatalog,
+          save: saveStyleCatalog,
+          currentKey: currentStyleKey,
+          nameTitle: (_name, selected) => (selected ? "In use" : "Use this style"),
+          onFavorite: (name) => chooseVoiceStyle(name),
+          onEditName: (name) => applyVoiceStyle(name),
+          isOpen: () => typeof d.isVoiceStylesOpen === "function" && d.isVoiceStylesOpen(),
+          setOpen: (open) => typeof d.setVoiceStylesOpen === "function" && d.setVoiceStylesOpen(open)
+        })
+      : { bind() {}, paint() {}, close() { return false; } };
 
     function syncVoiceTagRow() {
       const group = $("voice-tag-group");
@@ -924,7 +843,7 @@ function defaultLoadKeys(storageKey) {
       const show = isElevenModelSelected();
       if (group) group.hidden = !show;
       if (show && input && document.activeElement !== input) input.value = readStoredVoiceTag();
-      if (show) paintVoiceStyleList();
+      if (show) styleList.paint();
       else if (typeof d.isVoiceStylesOpen === "function" && d.isVoiceStylesOpen()) closeVoiceStyles();
     }
 
@@ -933,7 +852,7 @@ function defaultLoadKeys(storageKey) {
       if (!input) return "";
       const tag = canonicalVoiceTag(input.value);
       lsSet(VOICE_TAG_STORAGE_KEY, tag);
-      paintVoiceStyleList();
+      styleList.paint();
       return tag;
     }
 
@@ -942,7 +861,7 @@ function defaultLoadKeys(storageKey) {
       if (!input) return "";
       const tag = persistVoiceTagDraft();
       input.value = tag;
-      paintVoiceStyleList();
+      styleList.paint();
       return tag;
     }
 
@@ -956,45 +875,11 @@ function defaultLoadKeys(storageKey) {
     function chooseVoiceStyle(style) {
       const tag = applyVoiceStyle(style);
       if (typeof d.isVoiceStylesOpen === "function" && d.isVoiceStylesOpen()) closeVoiceStyles();
-      // The portrait drawer covers the message. Close it so the composer can take focus.
-      if (typeof d.closePortraitSidebar === "function") d.closePortraitSidebar();
-      if (typeof d.focusDisplayInput === "function") d.focusDisplayInput();
       return tag;
     }
 
-    function openVoiceStyles() {
-      const add = $("voice-style-add-input");
-      if (add) add.value = "";
-      setStyleStatus("");
-      paintStylesEditor();
-      if (typeof d.setVoiceStylesOpen === "function") d.setVoiceStylesOpen(true);
-      syncStyleEditExpanded();
-    }
-
     function closeVoiceStyles() {
-      if (typeof d.isVoiceStylesOpen !== "function" || !d.isVoiceStylesOpen()) return false;
-      if (typeof d.setVoiceStylesOpen !== "function") return false;
-      const closed = d.setVoiceStylesOpen(false);
-      if (closed) syncStyleEditExpanded();
-      return !!closed;
-    }
-
-    function addStyleFromInput() {
-      const input = $("voice-style-add-input");
-      if (!input || !VoiceStyles) return;
-      const result = VoiceStyles.addStyle(ensureStyleCatalog(), input.value);
-      if (!result.ok) {
-        setStyleStatus(result.reason === "duplicate" ? "Already in the list." : "Type a style name.");
-        try { input.focus({ preventScroll: true }); } catch (_) { input.focus(); }
-        return;
-      }
-      input.value = "";
-      setStyleStatus("");
-      saveStyleCatalog(result.catalog);
-      const list = $("voice-styles-editor-list");
-      if (!list) return;
-      const row = appendEditorRow(list, result.catalog, result.name, currentStyleKey());
-      if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
+      return styleList.close();
     }
 
     /** Tag sent with ElevenLabs speech. Empty means none. The field writes storage as the user types. */
@@ -1095,7 +980,13 @@ function defaultLoadKeys(storageKey) {
       panel.classList.remove("open");
       panel.setAttribute("aria-hidden", "true");
       stopPiperSamplePreview();
-      if ((!opts || opts.focus !== false) && typeof d.focusDisplayInput === "function") d.focusDisplayInput();
+      if (opts && opts.focus === false) return;
+      const voiceForm = $("voice-form");
+      if (voiceForm && !voiceForm.hidden) {
+        try { voiceForm.focus({ preventScroll: true }); } catch (_) { voiceForm.focus(); }
+        return;
+      }
+      if (typeof d.focusDisplayInput === "function") d.focusDisplayInput();
     }
 
     function selectVoice(persist) {
@@ -1473,8 +1364,8 @@ function defaultLoadKeys(storageKey) {
     }
 
     function openVoicesPanel(mode) {
-      if (typeof d.switchSidebarTab === "function") {
-        try { d.switchSidebarTab("voice", true, { focusComposer: false }); } catch (_) {}
+      if (typeof d.showMain === "function") {
+        try { d.showMain("voice", { replace: true }); } catch (_) {}
       }
       const group = applyVoiceModelList(mode || currentVoiceGroup(), { resetSearch: true });
       const panel = $("voices-panel");
@@ -1568,43 +1459,7 @@ function defaultLoadKeys(storageKey) {
       $("voice-styles-clear-btn")?.addEventListener("click", () => {
         applyVoiceStyle("");
       });
-      $("voice-tag-list")?.addEventListener("click", (event) => {
-        const btn = event.target.closest("[data-style]");
-        if (!btn || !$("voice-tag-list")?.contains(btn)) return;
-        chooseVoiceStyle(btn.getAttribute("data-style") || "");
-      });
-      $("voice-style-edit-btn")?.addEventListener("click", () => {
-        if (typeof d.isVoiceStylesOpen === "function" && d.isVoiceStylesOpen()) closeVoiceStyles();
-        else openVoiceStyles();
-      });
-      $("voice-styles-close-btn")?.addEventListener("click", () => closeVoiceStyles());
-      $("voice-style-add-btn")?.addEventListener("click", () => addStyleFromInput());
-      $("voice-style-add-input")?.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
-        if (event.isComposing || event.keyCode === 229) return;
-        event.preventDefault();
-        addStyleFromInput();
-      });
-      $("voice-styles-editor-list")?.addEventListener("click", (event) => {
-        const list = $("voice-styles-editor-list");
-        const row = event.target.closest("[data-style]");
-        if (!row || !list || !list.contains(row) || !VoiceStyles) return;
-        const style = row.getAttribute("data-style") || "";
-        if (event.target.closest(".voice-fav-btn")) {
-          const catalog = VoiceStyles.toggleFavorite(ensureStyleCatalog(), style);
-          saveStyleCatalog(catalog);
-          paintEditorFavorite(row, catalog);
-          return;
-        }
-        if (event.target.closest(".voice-style-trash")) {
-          const result = VoiceStyles.trashStyle(ensureStyleCatalog(), style);
-          if (!result.ok) return;
-          saveStyleCatalog(result.catalog);
-          row.remove();
-          return;
-        }
-        if (event.target.closest(".voice-style-editor-name")) applyVoiceStyle(style);
-      });
+      styleList.bind();
 
       modelSelect?.addEventListener("change", (e) => {
         const previousModel = readStoredModel();

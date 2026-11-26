@@ -173,20 +173,12 @@
   "use strict";
 
   const VALID_SIDEBAR_TABS = new Set(["voice", "history", "topics", "settings"]);
-  /** Right-rail utility tabs. Settings is a main-column form, not rail content. */
-  const RIGHT_SIDEBAR_TABS = new Set(["voice", "history"]);
+  const MAIN_VIEWS = new Set(["board", "voice", "history", "settings"]);
   const DEFAULT_SIDEBAR_TAB = "topics";
-  const DEFAULT_RIGHT_TAB = "voice";
-  /** Landscape rails at startup and when rotating into landscape. */
-  const LANDSCAPE_RAILS = { leftOpen: false, rightOpen: true };
+  /** Landscape topics rail at startup and when rotating into landscape. */
+  const LANDSCAPE_RAILS = { leftOpen: false };
   /** Persisted dismiss for first-run help (legacy key name kept for continuity). */
   const HELP_DISMISS_KEY = "aac_coach_dismissed";
-  const SECTION_TITLES = {
-    voice: "Voice",
-    history: "History",
-    topics: "Topics",
-    settings: "Settings"
-  };
   /** Old hash routes map to current tabs. */
   const TAB_ALIASES = { appearance: "settings" };
 
@@ -226,14 +218,12 @@
     /** #sidebar drawer wrapper (portrait). Landscape: display:contents. */
     const sidebar = d.sidebar;
     const sidebarLeft = document.getElementById("sidebar-left");
-    const sidebarRight = document.getElementById("sidebar-right");
     const sidebarBackdrop = document.getElementById("sidebar-backdrop");
     const mobileMenuBtn = document.getElementById("mobile-menu-btn");
     const modalOverlay = document.getElementById("modal-overlay");
 
-    /** Last painted utility tab (right content), independent of hash when on topics. */
-    let utilityTab = DEFAULT_RIGHT_TAB;
-    let settingsReturnTab = DEFAULT_SIDEBAR_TAB;
+    /** board shows the sound board. voice, history, and settings replace it. */
+    let mainView = "board";
 
     function isPortraitLayout() {
       return window.matchMedia(d.portraitLayoutMq).matches;
@@ -256,15 +246,10 @@
       return !!(sidebarLeft && !sidebarLeft.classList.contains("collapsed"));
     }
 
-    /** Landscape right rail expanded. */
-    function isRightSidebarOpen() {
-      return !!(sidebarRight && !sidebarRight.classList.contains("collapsed"));
-    }
-
-    /** Portrait drawer, or either landscape rail expanded. */
+    /** Portrait drawer, or the landscape topics rail expanded. */
     function isSidebarOpen() {
       if (isPortraitLayout()) return isDrawerOpen();
-      return isLeftSidebarOpen() || isRightSidebarOpen();
+      return isLeftSidebarOpen();
     }
 
     function setBackdropOpen(open) {
@@ -289,10 +274,7 @@
      * Single layout writer.
      * @param {{
      *   drawerOpen?: boolean,
-     *   leftOpen?: boolean,
-     *   rightOpen?: boolean,
-     *   panel?: "topics"|"utility",
-     *   utilityTab?: string
+     *   leftOpen?: boolean
      * }} patch
      * @param {{ restoreFocus?: boolean }} [opts]
      */
@@ -305,26 +287,14 @@
       if (portrait) {
         // Portrait never uses landscape icon-rail collapse.
         sidebarLeft?.classList.remove("collapsed");
-        sidebarRight?.classList.remove("collapsed");
         if (p.drawerOpen != null) {
           sidebar.classList.toggle("mobile-open", !!p.drawerOpen);
           setBackdropOpen(!!p.drawerOpen);
           setMenuBtnOpen(!!p.drawerOpen);
         }
-        if (p.panel === "topics" || p.panel === "utility") {
-          sidebar.setAttribute("data-panel", p.panel);
-        }
       } else {
         clearMobileChrome();
         if (p.leftOpen != null) sidebarLeft?.classList.toggle("collapsed", !p.leftOpen);
-        if (p.rightOpen != null) sidebarRight?.classList.toggle("collapsed", !p.rightOpen);
-        if (p.panel === "topics" || p.panel === "utility") {
-          sidebar.setAttribute("data-panel", p.panel);
-        }
-      }
-
-      if (p.utilityTab && RIGHT_SIDEBAR_TABS.has(p.utilityTab)) {
-        paintUtilityTab(p.utilityTab);
       }
 
       if (restoreFocus) d.focusDisplayInput();
@@ -341,42 +311,17 @@
       panel.classList.remove("open");
     }
 
-    function setLeftSidebarOpen(open, opts) {
-      if (isPortraitLayout()) {
-        setLayout({
-          drawerOpen: !!open,
-          ...(open ? { panel: "topics" } : {})
-        }, opts);
-      } else {
-        setLayout({ leftOpen: !!open }, opts);
-      }
-    }
-
-    function setRightSidebarOpen(open, opts) {
-      if (isPortraitLayout()) {
-        setLayout({
-          drawerOpen: !!open,
-          ...(open ? { panel: "utility" } : {})
-        }, opts);
-      } else {
-        setLayout({ rightOpen: !!open }, opts);
-      }
-    }
-
-    /** Portrait drawer; landscape toggles both rails (rare / layout reset). */
+    /** Portrait drawer; landscape toggles the topics rail. */
     function setSidebarOpen(open, opts) {
-      if (isPortraitLayout()) {
-        setLayout({ drawerOpen: !!open }, opts);
-      } else {
-        setLayout({ leftOpen: !!open, rightOpen: !!open }, opts);
-      }
+      if (isPortraitLayout()) setLayout({ drawerOpen: !!open }, opts);
+      else setLayout({ leftOpen: !!open }, opts);
     }
 
     function closePortraitSidebar() {
       if (isPortraitLayout()) setLayout({ drawerOpen: false }, { restoreFocus: false });
     }
 
-    /** Topics icon rail, Voice panel open. No-op in portrait. */
+    /** Topics icon rail. No-op in portrait. */
     function applyLandscapeRails() {
       if (isPortraitLayout()) return;
       setLayout(LANDSCAPE_RAILS, { restoreFocus: false });
@@ -450,27 +395,31 @@
       return VALID_SIDEBAR_TABS.has(t) ? t : DEFAULT_SIDEBAR_TAB;
     }
 
-    function updateSectionTitle(tab) {
-      const titleEl = document.getElementById("sidebar-section-title");
-      if (!titleEl) return;
-      titleEl.textContent = SECTION_TITLES[tab] || SECTION_TITLES[DEFAULT_RIGHT_TAB];
+    const MAIN_FORM_IDS = {
+      board: "workspace-board",
+      voice: "voice-form",
+      history: "history-form",
+      settings: "settings-form"
+    };
+
+    function viewForTab(tab) {
+      if (tab === "voice" || tab === "history" || tab === "settings") return tab;
+      return "board";
     }
 
-    function syncNavActive(tab) {
-      const page = isSettingsOpen() ? "settings" : normalizeTab(tab);
+    function syncNavActive(page) {
       document.querySelectorAll(".sidebar-nav-btn").forEach((el) => {
         const nav = el.getAttribute("data-nav");
-        const on = nav === page;
+        const on = !!page && nav === page;
         el.classList.toggle("active", on);
         if (on) el.setAttribute("aria-current", "page");
         else el.removeAttribute("aria-current");
-        if (nav === "settings") el.setAttribute("aria-pressed", on ? "true" : "false");
+        el.setAttribute("aria-pressed", on ? "true" : "false");
       });
     }
 
     function isSettingsOpen() {
-      const form = document.getElementById("settings-form");
-      return !!form && !form.hidden;
+      return mainView === "settings";
     }
 
     function isHelpOpen() {
@@ -483,64 +432,131 @@
       return !!cover && !cover.hidden;
     }
 
+    function isVoiceTagsOpen() {
+      const cover = document.getElementById("voice-tags-cover");
+      return !!cover && !cover.hidden;
+    }
+
     function syncMainInert() {
-      const lock = isHelpOpen() || isVoiceStylesOpen();
-      const board = document.getElementById("workspace-board");
-      const settings = document.getElementById("settings-form");
-      if (board) board.inert = lock;
-      if (settings) settings.inert = lock;
+      const lock = isHelpOpen() || isVoiceStylesOpen() || isVoiceTagsOpen();
+      Object.keys(MAIN_FORM_IDS).forEach((key) => {
+        const el = document.getElementById(MAIN_FORM_IDS[key]);
+        if (el) el.inert = lock;
+      });
     }
 
     function focusSurface() {
-      const form = (isVoiceStylesOpen() && document.getElementById("voice-styles-form"))
-        || (isHelpOpen() && document.getElementById("help-form"))
-        || document.getElementById("settings-form");
+      const tags = isVoiceTagsOpen() && document.getElementById("voice-tags-form");
+      const styles = isVoiceStylesOpen() && document.getElementById("voice-styles-form");
+      const help = isHelpOpen() && document.getElementById("help-form");
+      const main = mainView !== "board" ? document.getElementById(MAIN_FORM_IDS[mainView]) : null;
+      const form = tags || styles || help || main;
       if (!form || form.hidden) { d.focusDisplayInput(); return; }
+      if (form === main && mainView === "history") {
+        const search = document.getElementById("history-search-input");
+        if (search) {
+          try { search.focus({ preventScroll: true }); } catch (_) { search.focus(); }
+          return;
+        }
+      }
       try { form.focus({ preventScroll: true }); } catch (_) { form.focus(); }
     }
 
     function setMainView(view) {
-      const open = view === "settings";
-      const form = document.getElementById("settings-form");
-      const board = document.getElementById("workspace-board");
-      if (!form || (!form.hidden) === open) return;
-      form.hidden = !open;
-      if (board) board.hidden = open;
-      if (!open) return;
-      if (isPortraitLayout()) setLayout({ drawerOpen: false }, { restoreFocus: false });
-      syncNavActive("settings");
-      if (typeof d.onSettingsTab === "function") d.onSettingsTab();
+      const next = MAIN_VIEWS.has(view) ? view : "board";
+      if (next === mainView) return;
+      mainView = next;
+      Object.keys(MAIN_FORM_IDS).forEach((key) => {
+        const el = document.getElementById(MAIN_FORM_IDS[key]);
+        if (el) el.hidden = key !== next;
+      });
+      syncNavActive(next === "board" ? "" : next);
+      if (next !== "board" && isPortraitLayout()) {
+        setLayout({ drawerOpen: false }, { restoreFocus: false });
+      }
+      if (next === "history" && typeof d.onHistoryTab === "function") d.onHistoryTab();
+      if (next === "voice" && typeof d.onVoiceTab === "function") d.onVoiceTab();
+      if (next === "settings" && typeof d.onSettingsTab === "function") d.onSettingsTab();
+      if (next === "history") {
+        const search = document.getElementById("history-search-input");
+        if (search) {
+          try { search.focus({ preventScroll: true }); } catch (_) { search.focus(); }
+        }
+        return;
+      }
+      if (next === "board") {
+        d.focusDisplayInput();
+        return;
+      }
       focusSurface();
     }
 
-    function closeSettings() {
-      if (!isSettingsOpen() || document.body.classList.contains("modal-open")) return;
-      switchSidebarTab(settingsReturnTab || DEFAULT_SIDEBAR_TAB, false);
-      const form = document.getElementById("settings-form");
-      if (form && form.contains(document.activeElement)) focusSurface();
+    function closeMainForm() {
+      if (mainView === "board" || document.body.classList.contains("modal-open")) return;
+      showMain(DEFAULT_SIDEBAR_TAB);
     }
 
-    function setHelpOpen(open) {
+    /** Voice, History, and Settings dismiss when the click is not on their card. */
+    function onMainFormOutsideClick(event) {
+      if (mainView === "board" || document.body.classList.contains("modal-open")) return;
+      if (isHelpOpen() || isVoiceStylesOpen() || isVoiceTagsOpen()) return;
+      const form = document.getElementById(MAIN_FORM_IDS[mainView]);
+      const target = event.target;
+      if (!form || !target || typeof target.closest !== "function") return;
+      if (form.contains(target)) return;
+      // These buttons switch the open view themselves.
+      if (target.closest(".sidebar-nav-btn")) return;
+      if (target.closest("#osk-panel")) return;
+      closeMainForm();
+    }
+
+    function closeNamedCover(name) {
+      if (name === "styles" && typeof d.closeVoiceStyles === "function") {
+        try { d.closeVoiceStyles(); } catch (_) {}
+      }
+      if (name === "tags" && typeof d.closeVoiceTags === "function") {
+        try { d.closeVoiceTags(); } catch (_) {}
+      }
+    }
+
+    /** Opening one cover closes the others. A real Help dismiss still notifies. */
+    function closeOtherCovers(keep) {
+      if (keep !== "styles") closeNamedCover("styles");
+      if (keep !== "tags") closeNamedCover("tags");
+      if (keep !== "help" && isHelpOpen()) setHelpOpen(false, { notify: false });
+    }
+
+    function dismissCovers() {
+      if (isHelpOpen()) closeHelp();
+      closeNamedCover("styles");
+      closeNamedCover("tags");
+    }
+
+    function setHelpOpen(open, opts) {
+      const notify = !opts || opts.notify !== false;
       const cover = document.getElementById("help-cover");
-      if (!cover || (!cover.hidden) === open) return false;
+      if (!cover || (!cover.hidden) === !!open) return false;
       if (!open && document.body.classList.contains("modal-open")) return false;
+      if (open) closeOtherCovers("help");
       const help = document.getElementById("help-form");
       const restore = !open && !!(help && help.contains(document.activeElement));
       cover.hidden = !open;
       syncMainInert();
       if (open && isPortraitLayout()) setLayout({ drawerOpen: false }, { restoreFocus: false });
       if (open || restore) focusSurface();
-      if (!open) try { if (typeof d.onHelpClosed === "function") d.onHelpClosed(); } catch (_) {}
+      if (!open && notify) {
+        try { if (typeof d.onHelpClosed === "function") d.onHelpClosed(); } catch (_) {}
+      }
       return true;
     }
 
     function closeHelp() { return setHelpOpen(false); }
 
-    function setVoiceStylesOpen(open) {
-      const cover = document.getElementById("voice-styles-cover");
+    function setCoverOpen(coverId, formId, open) {
+      const cover = document.getElementById(coverId);
       if (!cover || (!cover.hidden) === !!open) return false;
       if (!open && document.body.classList.contains("modal-open")) return false;
-      const form = document.getElementById("voice-styles-form");
+      const form = document.getElementById(formId);
       const restore = !open && !!(form && form.contains(document.activeElement));
       cover.hidden = !open;
       syncMainInert();
@@ -551,94 +567,45 @@
       return true;
     }
 
-    /** Paint right-rail content + nav highlight (does not open chrome). */
-    function paintUtilityTab(tab) {
-      const t = RIGHT_SIDEBAR_TABS.has(tab) ? tab : DEFAULT_RIGHT_TAB;
-      utilityTab = t;
-      syncNavActive(t);
-      updateSectionTitle(t);
-      document.querySelectorAll("#sidebar-right-content .tab-content").forEach((c) => {
-        c.classList.remove("active");
-      });
-      document.getElementById(`tab-content-${t}`)?.classList.add("active");
-      if (t !== "voice") closeVoiceList({ focus: false });
-      if (t === "history" && typeof d.onHistoryTab === "function") d.onHistoryTab();
-      if (t === "voice" && typeof d.onVoiceTab === "function") d.onVoiceTab();
+    function setVoiceStylesOpen(open) {
+      if (open) closeOtherCovers("styles");
+      return setCoverOpen("voice-styles-cover", "voice-styles-form", open);
     }
 
-    /** Voice, History, or Topics. Settings is a main-column view, not a rail tab. */
-    function applySidebarTab(tab, expandIfCollapsed = false, opts) {
-      const o = opts || {};
-      const focusComposer = o.focusComposer !== false;
-      const t = normalizeTab(tab);
-      const portrait = isPortraitLayout();
-      const patch = {};
-
-      if (t === "topics") {
-        patch.panel = "topics";
-        if (expandIfCollapsed) {
-          if (portrait) patch.drawerOpen = true;
-          else patch.leftOpen = true;
-        }
-        setLayout(patch, { restoreFocus: false });
-        if (portrait) syncNavActive("topics");
-        else syncNavActive(utilityTab);
-        if (!portrait && focusComposer) d.focusDisplayInput();
-        return t;
-      }
-
-      patch.panel = "utility";
-      patch.utilityTab = t;
-      if (expandIfCollapsed) {
-        if (portrait) patch.drawerOpen = true;
-        else patch.rightOpen = true;
-      }
-      // Portrait drawers cover the message, so leave focus on the control that opened them.
-      setLayout(patch, { restoreFocus: false });
-      if (!focusComposer) return t;
-      if (t === "history") document.getElementById("history-search-input")?.focus();
-      else if (!portrait) d.focusDisplayInput();
-      return t;
+    function setVoiceTagsOpen(open) {
+      if (open) closeOtherCovers("tags");
+      return setCoverOpen("voice-tags-cover", "voice-tags-form", open);
     }
 
     function runNavAction(action) {
       const a = String(action || "").toLowerCase();
-      if (!VALID_SIDEBAR_TABS.has(a)) return;
-      const expand = isPortraitLayout()
-        ? !isDrawerOpen()
-        : (a === "topics" ? !isLeftSidebarOpen() : !isRightSidebarOpen());
-      switchSidebarTab(a, expand);
+      if (!VALID_SIDEBAR_TABS.has(a) || a === "topics") return;
+      showMain(a);
     }
 
-    function switchSidebarTab(tab, expandIfCollapsed = false, opts = {}) {
-      const { replace = false, fromRoute = false } = opts;
+    function showMain(tab, opts) {
+      const o = opts || {};
       const normalized = normalizeTab(tab);
-      if (isHelpOpen()) closeHelp();
-      if (normalized === "settings" && isVoiceStylesOpen() && typeof d.closeVoiceStyles === "function") {
-        d.closeVoiceStyles();
-      }
-      if (normalized === "settings") setMainView("settings");
-      else {
-        settingsReturnTab = normalized;
-        if (isSettingsOpen()) setMainView("board");
-      }
-      const t = normalized === "settings" ? normalized : applySidebarTab(normalized, expandIfCollapsed, opts);
-      if (fromRoute) return t;
-      const next = `#/${t}`;
-      if (location.hash === next) return t;
-      // Opening the voice list must not push a hashchange that focuses the composer.
-      if (replace || opts.focusComposer === false) {
+      const view = viewForTab(normalized);
+      dismissCovers();
+      if (view !== "voice") closeVoiceList({ focus: false });
+      setMainView(view);
+      if (o.fromRoute) return normalized;
+      const next = `#/${normalized}`;
+      if (location.hash === next) return normalized;
+      // replaceState keeps the voice-list opener off the history stack.
+      if (o.replace) {
         const url = new URL(location.href);
-        url.hash = `/${t}`;
+        url.hash = `/${normalized}`;
         history.replaceState(null, "", url.pathname + url.search + url.hash);
       } else {
-        location.hash = `/${t}`;
+        location.hash = `/${normalized}`;
       }
-      return t;
+      return normalized;
     }
 
     function onRouteChange() {
-      switchSidebarTab(tabFromHash(), false, { fromRoute: true });
+      showMain(tabFromHash(), { fromRoute: true });
     }
 
     function openModal(modalId) {
@@ -714,26 +681,14 @@
         });
       });
 
-      const bindRailToggle = (toggleId, collapseId, which) => {
-        document.getElementById(toggleId)?.addEventListener("click", () => {
-          if (isPortraitLayout()) {
-            setLayout({ drawerOpen: !isDrawerOpen() });
-            return;
-          }
-          if (which === "left") setLayout({ leftOpen: !isLeftSidebarOpen() });
-          else setLayout({ rightOpen: !isRightSidebarOpen() });
-        });
-        document.getElementById(collapseId)?.addEventListener("click", () => {
-          if (isPortraitLayout()) {
-            setLayout({ drawerOpen: false }, { restoreFocus: false });
-            return;
-          }
-          if (which === "left") setLayout({ leftOpen: false }, { restoreFocus: false });
-          else setLayout({ rightOpen: false }, { restoreFocus: false });
-        });
-      };
-      bindRailToggle("toggle-sidebar-left-btn", "sidebar-left-collapse-btn", "left");
-      bindRailToggle("toggle-sidebar-right-btn", "sidebar-right-collapse-btn", "right");
+      document.getElementById("toggle-sidebar-left-btn")?.addEventListener("click", () => {
+        if (isPortraitLayout()) setLayout({ drawerOpen: !isDrawerOpen() });
+        else setLayout({ leftOpen: !isLeftSidebarOpen() });
+      });
+      document.getElementById("sidebar-left-collapse-btn")?.addEventListener("click", () => {
+        if (isPortraitLayout()) setLayout({ drawerOpen: false }, { restoreFocus: false });
+        else setLayout({ leftOpen: false }, { restoreFocus: false });
+      });
 
       if (mobileMenuBtn) {
         mobileMenuBtn.addEventListener("click", () => {
@@ -758,13 +713,18 @@
           closePortraitSidebar();
           return;
         }
+        if (typeof d.closeVoiceTags === "function" && d.closeVoiceTags()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
         if (typeof d.closeVoiceStyles === "function" && d.closeVoiceStyles()) {
           e.preventDefault();
           e.stopImmediatePropagation();
           return;
         }
         if (closeHelp()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-        closeSettings();
+        closeMainForm();
       });
 
       window.matchMedia(d.portraitLayoutMq).addEventListener("change", (e) => {
@@ -773,7 +733,6 @@
         if (e.matches) {
           // Portrait drawer is full width, never an icon rail.
           sidebarLeft?.classList.remove("collapsed");
-          sidebarRight?.classList.remove("collapsed");
         } else {
           applyLandscapeRails();
         }
@@ -785,8 +744,11 @@
         syncLayoutMode();
       });
 
+      document.addEventListener("click", onMainFormOutsideClick, true);
       document.getElementById("coach-dismiss-btn")?.addEventListener("click", dismissHelp);
-      document.getElementById("settings-close-btn")?.addEventListener("click", closeSettings);
+      document.getElementById("settings-close-btn")?.addEventListener("click", closeMainForm);
+      document.getElementById("voice-close-btn")?.addEventListener("click", closeMainForm);
+      document.getElementById("history-close-btn")?.addEventListener("click", closeMainForm);
       document.getElementById("help-close-btn")?.addEventListener("click", closeHelp);
       document.getElementById("settings-help-link")?.addEventListener("click", () => setHelpOpen(true));
 
@@ -816,10 +778,7 @@
         url.hash = `/${initialTab}`;
         history.replaceState(null, "", url.pathname + url.search + url.hash);
       }
-      // Right content is independent of hash when route is topics — seed it once.
-      const seedUtility = RIGHT_SIDEBAR_TABS.has(initialTab) ? initialTab : DEFAULT_RIGHT_TAB;
-      paintUtilityTab(seedUtility);
-      switchSidebarTab(initialTab, false, { fromRoute: true });
+      showMain(initialTab, { fromRoute: true });
       syncLayoutMode();
       applyLandscapeRails();
     }
@@ -828,10 +787,7 @@
       isPortraitLayout,
       isSidebarOpen,
       isLeftSidebarOpen,
-      isRightSidebarOpen,
       setSidebarOpen,
-      setLeftSidebarOpen,
-      setRightSidebarOpen,
       closePortraitSidebar,
       applyTheme,
       applyAccentColor,
@@ -845,14 +801,16 @@
       showCoach,
       dismissHelp,
       tabFromHash,
-      switchSidebarTab,
-      applySidebarTab,
-      openSettings() { switchSidebarTab("settings", false); },
+      showMain,
+      openSettings() { showMain("settings"); },
       isSettingsOpen,
+      setMainView,
       focusSurface,
       openHelpModal() { setHelpOpen(true); },
       isVoiceStylesOpen,
       setVoiceStylesOpen,
+      isVoiceTagsOpen,
+      setVoiceTagsOpen,
       initRoute,
       bind,
       get modalOverlay() { return modalOverlay; }
@@ -862,10 +820,7 @@
   global.AacShellUi = {
     create,
     VALID_SIDEBAR_TABS,
-    RIGHT_SIDEBAR_TABS,
-    DEFAULT_SIDEBAR_TAB,
-    DEFAULT_RIGHT_TAB,
-    SECTION_TITLES
+    DEFAULT_SIDEBAR_TAB
   };
 })(typeof window !== "undefined" ? window : globalThis);
 

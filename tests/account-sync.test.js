@@ -252,6 +252,7 @@ test("speaker and browser voice index are not synced", () => {
   assert.strictEqual(Sync.isSyncKey("aac_tabs"), true);
   assert.strictEqual(Sync.isSyncKey("elevenlabs_key"), true);
   assert.strictEqual(Sync.isSyncKey("aac_voice_styles"), true);
+  assert.strictEqual(Sync.isSyncKey("aac_voice_tags"), true);
   assert.strictEqual(Sync.isSyncKey("aac_eleven_voice_tag"), true);
 });
 
@@ -270,8 +271,10 @@ const OTHER_CATALOG = JSON.stringify({
 test("a saved style catalog or chosen style is not a fresh device", () => {
   assert.strictEqual(Sync.deviceLooksFresh(keys()), true);
   assert.strictEqual(Sync.deviceLooksFresh(keys({ aac_voice_styles: "" })), true);
+  assert.strictEqual(Sync.deviceLooksFresh(keys({ aac_voice_tags: "" })), true);
   assert.strictEqual(Sync.deviceLooksFresh(keys({ aac_eleven_voice_tag: "" })), true);
   assert.strictEqual(Sync.deviceLooksFresh(keys({ aac_voice_styles: STYLE_CATALOG })), false);
+  assert.strictEqual(Sync.deviceLooksFresh(keys({ aac_voice_tags: STYLE_CATALOG })), false);
   assert.strictEqual(Sync.deviceLooksFresh(keys({ aac_eleven_voice_tag: "sing loud" })), false);
 });
 

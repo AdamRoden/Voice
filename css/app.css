@@ -8,8 +8,7 @@
  */
 /* ==================== 1. TOKENS & THEMES ==================== */
 /* Shared design tokens (themes override colors below) */
-/* Sidebar 260px (not 300): dual rails leave more room for main in landscape.
-   Landscape default: topics rail 52px, Voice panel open (shell-ui LANDSCAPE_RAILS). */
+/* Sidebar 260px. Landscape default: topics rail 52px (shell-ui LANDSCAPE_RAILS). */
 :root { --sound-row-height: 48px; --sidebar-width: 260px; --sidebar-rail-width: 52px; --touch-min: 44px; --gap-xs: 2px; --gap-sm: 4px; --gap-md: 6px; --gap-lg: 8px; --gap-xl: 10px; --gap-2xl: 12px; --pad-sm: 6px; --pad-md: 8px; --pad-lg: 10px; --pad-xl: 12px; --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 10px; --radius-xl: 14px; --radius-pill: 999px; --z-header: 30; --z-float: 40; --z-float-shift: 50; --z-compose-raised: 60; --z-sidebar-backdrop: 99; --z-sidebar: 100; --z-osk: 110; --z-compose-menu: 120; --z-mobile-drawer: 120; --z-voices-panel: 1500; --z-modal-overlay: 2000; --z-modal: 2001; --ease-standard: cubic-bezier(0.4, 0, 0.2, 1); --duration-fast: 0.15s; --duration-normal: 0.2s; --icon-fill: 0; --icon-wght: 400; --icon-grad: 0; --icon-opsz: 24; }
 /* Dark theme (default) */
 :root,
@@ -101,7 +100,7 @@ body.modal-open { overflow: hidden; }
 /* Only in-flow column under body (shell + OSK). Backdrop / modals are position:fixed outside this tree. */
 .app-layout { flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; max-width: 100%; display: flex; flex-direction: column; overflow: hidden; }
 /* Sidebar + main; bottom edge meets the full-width OSK.
-   Landscape: drawer is display:contents → left | main | right.
+   Landscape: drawer is display:contents → topics | main.
    Portrait: drawer is a single sliding panel. */
 .app-shell { flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; max-width: 100%; display: flex; flex-direction: row; align-items: stretch; overflow: hidden; position: relative; }
 .sidebar-drawer { display: contents; }
@@ -118,7 +117,6 @@ input, select, textarea { font-size: 16px; } /* prevent iOS focus zoom */
 /* ==================== 4. SIDEBAR ==================== */
 .sidebar { width: var(--sidebar-width); background-color: var(--bg-surface); display: flex; flex-direction: column; transition: width 0.3s var(--ease-standard), transform 0.3s var(--ease-standard); z-index: var(--z-sidebar); flex-shrink: 0; user-select: none; position: relative; height: 100%; overflow: hidden; padding-top: 16px; }
 .sidebar-left { border-right: 1px solid var(--border); order: 0; }
-.sidebar-right { border-left: 1px solid var(--border); order: 2; }
 .app-main { order: 1; }
 .sidebar.collapsed { width: var(--sidebar-rail-width); }
 .sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: var(--z-sidebar-backdrop); opacity: 0; pointer-events: none; transition: opacity 0.25s ease; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
@@ -135,7 +133,7 @@ input, select, textarea { font-size: 16px; } /* prevent iOS focus zoom */
 .portrait-only { display: none !important; }
 html[data-layout="landscape"] .portrait-only { display: none !important; }
 html[data-layout="portrait"] .portrait-only { display: flex !important; }
-/* Logo toggles its sidebar. Landscape default: topics collapsed, Voice open. */
+/* Logo toggles the topics sidebar. Landscape default: topics collapsed. */
 .logo-btn { display: flex; align-items: center; gap: var(--gap-xl); min-width: 0; width: 100%; background: none; border: none; color: var(--text); cursor: pointer; padding: 6px 8px; border-radius: var(--radius-lg); text-align: left; transition: background-color 0.2s; }
 .logo-btn:hover { background-color: var(--bg-surface-hover); }
 .logo-btn:active { background-color: var(--bg-surface-active); }
@@ -147,7 +145,7 @@ html[data-layout="portrait"] .portrait-only { display: flex !important; }
 /* Landscape collapsed rail: no header — icons only */
 .sidebar.collapsed .sidebar-header { display: none; }
 .sidebar.collapsed .sidebar-content { display: none; }
-/* Right nav: Voice | History | Settings (+ Topics in portrait). Help is a link in the Settings form. */
+/* Voice, History, and Settings. Help is a link in the Settings form. */
 .sidebar-nav { flex-shrink: 0; display: flex; flex-direction: row; align-items: stretch; gap: var(--gap-xs); border-top: 1px solid var(--border); padding: 6px 4px; background: var(--bg-surface); }
 .sidebar-nav-btn { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap-xs); border: none; background: none; color: var(--text-secondary); cursor: pointer; padding: 8px 2px; border-radius: var(--radius-lg); font: inherit; font-size: 10px; font-weight: 600; line-height: 1.15; transition: background-color 0.15s, color 0.15s; min-height: 48px; }
 .sidebar-nav-btn .material-symbols-outlined { font-size: 22px; flex-shrink: 0; }
@@ -155,11 +153,11 @@ html[data-layout="portrait"] .portrait-only { display: flex !important; }
 .sidebar-nav-btn:hover { background-color: var(--bg-surface-hover); color: var(--text); }
 .sidebar-nav-btn.active { background-color: var(--bg-surface-active); color: var(--accent); }
 .sidebar-nav-btn:active { background-color: var(--bg-surface-active); }
-/* Right collapsed: vertical icon rail */
-.sidebar-right.collapsed .sidebar-nav { flex: 1 1 auto; flex-direction: column; min-height: 0; border-top: none; padding: 0; gap: 0; overflow-y: auto; }
-.sidebar-right.collapsed .sidebar-nav-btn { flex: 0 0 auto; width: 100%; min-height: 52px; padding: 14px 0; border-radius: 0; border-bottom: 1px solid var(--border); gap: 0; }
-.sidebar-right.collapsed .sidebar-nav-btn.active { border-left: 3px solid var(--accent); background-color: var(--bg-surface-active); }
-.sidebar-right.collapsed .sidebar-nav-label { display: none; }
+/* Left collapsed: Voice, History, and Settings stay an icon stack under the topics. */
+.sidebar-left.collapsed .sidebar-nav { flex-direction: column; padding: 0; gap: 0; }
+.sidebar-left.collapsed .sidebar-nav-btn { flex: 0 0 auto; width: 100%; min-height: 52px; padding: 14px 0; border-radius: 0; border-bottom: 1px solid var(--border); gap: 0; }
+.sidebar-left.collapsed .sidebar-nav-btn.active { border-left: 3px solid var(--accent); background-color: var(--bg-surface-active); }
+.sidebar-left.collapsed .sidebar-nav-label { display: none; }
 /* Left collapsed: topic icon rail */
 .sidebar-topics-rail { display: none; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0; gap: 0; }
 .sidebar-left.collapsed .sidebar-topics-rail { display: flex; }
@@ -259,6 +257,11 @@ html[data-layout="portrait"] .portrait-only { display: flex !important; }
 .voice-style-edit-btn { flex: 0 0 auto; align-self: stretch; width: var(--touch-min); min-width: var(--touch-min); height: auto; min-height: var(--touch-min); border: 1px solid var(--border); background: var(--bg-main); border-radius: var(--radius-md); }
 .voice-style-edit-btn:hover,
 .voice-style-edit-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.voice-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+.voice-columns:has(#voice-tag-group[hidden]) { grid-template-columns: 1fr; }
+.voice-columns .sidebar-setting-group { min-width: 0; margin-bottom: 0; }
+.voice-column-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-md); min-height: var(--touch-min); }
+.voice-column-head label { margin: 0; }
 .voice-style-list { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; overflow: visible; max-height: none; }
 .voice-style-option { appearance: none; -webkit-appearance: none; width: 100%; text-align: left; background: var(--bg-main); color: var(--text); border: 1px solid transparent; border-radius: var(--radius-md); min-height: var(--touch-min); padding: 6px 10px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 .voice-style-option[hidden] { display: none !important; }
@@ -317,7 +320,13 @@ html[data-layout="portrait"] .portrait-only { display: flex !important; }
 .settings-help-link { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; background: none; border: none; padding: 8px 12px; color: var(--text); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; min-height: 44px; border-radius: var(--radius-lg); }
 .settings-help-link .material-symbols-outlined { font-size: 22px; color: var(--accent); }
 .settings-help-link:hover { color: var(--accent); background: var(--bg-surface-hover); }
-#help-form .settings-form-header .icon-btn { margin-left: auto; }
+#help-form .settings-form-header .icon-btn,
+#voice-form .settings-form-header .icon-btn,
+#history-form .settings-form-header .icon-btn,
+#voice-tags-form .settings-form-header .icon-btn { margin-left: auto; }
+#voice-form { position: relative; }
+#history-form .history-form-body { display: flex; flex-direction: column; overflow: hidden; }
+#history-form .history-list { min-height: 0; }
 .settings-form-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 12px 20px; }
 #settings-form .sidebar-setting-group { margin-top: 8px; padding: 4px 8px; }
 .settings-body,
@@ -496,7 +505,7 @@ html[data-layout="portrait"] .workspace-header-shell { display: flex !important;
 .sound-canvas-empty-actions .status-btn { width: auto; min-width: 0; padding: 10px 14px; font-size: 13px; }
 /* Help uses the Settings card. The stage is a miniature of the page. */
 .help-lead { margin: 8px 8px 0; }
-.help-stage { display: grid; grid-template-columns: minmax(72px, 120px) minmax(0, 1fr) minmax(88px, 132px); gap: 6px; min-height: 248px; margin: 8px; padding: 8px; background: var(--bg-main); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.help-stage { display: grid; grid-template-columns: minmax(108px, 160px) minmax(0, 1fr); gap: 6px; min-height: 248px; margin: 8px; padding: 8px; background: var(--bg-main); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
 .help-rail { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
 .help-rail-head { display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-secondary); }
 .help-rail-head .material-symbols-outlined { font-size: 16px; color: var(--accent); }
@@ -519,7 +528,7 @@ html[data-layout="portrait"] .workspace-header-shell { display: flex !important;
 .help-done { width: 100%; margin: 8px 0 4px; min-height: 48px; border: none; border-radius: var(--radius-lg); background: var(--accent); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .help-done:hover { background: var(--accent-hover); }
 @media (orientation: portrait) {
-  .help-stage { grid-template-columns: 76px minmax(0, 1fr) 96px; }
+  .help-stage { grid-template-columns: 108px minmax(0, 1fr); }
   .help-compose { flex-wrap: wrap; row-gap: 4px; }
   .help-compose-field { flex: 1 1 100%; order: -1; }
   .help-mini-btn { flex-basis: 24px; width: 24px; height: 24px; }
@@ -963,11 +972,8 @@ a.modal-btn { text-decoration: none; display: flex; align-items: center; justify
 .tag-insert-btn:active { background-color: var(--key-active); }
 .tag-insert-empty { grid-column: 1 / -1; padding: 16px; text-align: center; color: var(--text-secondary); font-size: 13px; }
 .tag-list-input { min-height: 72px; resize: vertical; font-size: 14px; line-height: 1.4; font-family: inherit; }
-/* Voice list covers the Voice tab content. The sidebar header and nav stay outside it.
-   Landscape only: widen the expanded right rail while the list is open. The collapsed rail and the portrait drawer stay as they are. */
-#tab-content-voice { position: relative; }
-html[data-layout="landscape"] #sidebar-right:not(.collapsed):has(#voices-panel.open) { width: min(480px, 50vw); }
-#sidebar-right-content:has(#tab-content-voice.active .voices-panel.open) { overflow: hidden; }
+/* Voice list covers the Voice form. */
+#voice-form:has(#voices-panel.open) { overflow: hidden; }
 .voices-panel { position: absolute; inset: 0; z-index: 1; background-color: var(--bg-surface); padding: 12px; display: flex; flex-direction: column; gap: var(--gap-2xl); overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--duration-normal) var(--ease-standard), visibility var(--duration-normal); }
 .voices-panel.open { opacity: 1; visibility: visible; pointer-events: auto; }
 .voices-panel-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; gap: var(--gap-lg); }
@@ -1020,7 +1026,7 @@ body { padding: 0; }
   }
 .portrait-only { display: flex !important; }
 .sidebar-backdrop { display: block; }
-/* Portrait drawer: wrap both sidebars as one sliding panel */
+/* Portrait drawer: the topics sidebar, with Voice, History, and Settings along the bottom. */
 .sidebar-drawer {
   display: flex;
   flex-direction: column;
@@ -1037,38 +1043,32 @@ body { padding: 0; }
   transition: transform 0.3s var(--ease-standard);
 }
 .sidebar-drawer.mobile-open { transform: translateX(0); box-shadow: 12px 0 40px var(--shadow); }
-.sidebar-left,
-.sidebar-right {
+.sidebar-left {
   position: relative;
+  flex: 1 1 auto;
   width: 100%;
   max-width: none;
+  min-height: 0;
   height: auto;
   border: none;
   order: unset;
   transition: none;
+  display: flex;
 }
-.sidebar-left.collapsed,
-.sidebar-right.collapsed { width: 100%; }
-/* Panel switching: topics | utility (binary data-panel) */
-.sidebar-drawer[data-panel="topics"] .sidebar-left { flex: 1 1 auto; min-height: 0; display: flex; }
-.sidebar-drawer[data-panel="topics"] .sidebar-right { flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; }
-.sidebar-drawer[data-panel="topics"] .sidebar-right .sidebar-header,
-.sidebar-drawer[data-panel="topics"] .sidebar-right .sidebar-content { display: none; }
-.sidebar-drawer[data-panel="utility"] .sidebar-left { display: none; }
-.sidebar-drawer[data-panel="utility"] .sidebar-right { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.sidebar-left.collapsed { width: 100%; }
 /* Always full drawer content in portrait (not icon rail) */
 .sidebar.collapsed .sidebar-header { display: flex; justify-content: flex-start; padding: 8px 10px; }
 .sidebar.collapsed .logo-text { opacity: 1; width: auto; pointer-events: auto; }
 .sidebar.collapsed .sidebar-content { display: flex; }
 .sidebar-topics-rail { display: none !important; }
-.sidebar-right.collapsed .sidebar-nav,
-.sidebar-right .sidebar-nav { flex: 0 0 auto; flex-direction: row; border-top: 1px solid var(--border); padding: 6px 4px; gap: var(--gap-xs); overflow: visible; }
-.sidebar-right.collapsed .sidebar-nav-btn,
-.sidebar-right .sidebar-nav-btn { flex: 1 1 0; width: auto; min-height: 52px; padding: 8px 2px; border-radius: var(--radius-lg); border-bottom: none; border-left: none; gap: var(--gap-xs); flex-direction: column; }
-.sidebar-right.collapsed .sidebar-nav-btn.active,
-.sidebar-right .sidebar-nav-btn.active { border-left: none; background-color: var(--bg-surface-active); }
-.sidebar-right.collapsed .sidebar-nav-label,
-.sidebar-right .sidebar-nav-label { display: block; font-size: 10px; }
+.sidebar-left.collapsed .sidebar-nav,
+.sidebar-left .sidebar-nav { flex: 0 0 auto; flex-direction: row; border-top: 1px solid var(--border); padding: 6px 4px; gap: var(--gap-xs); overflow: visible; }
+.sidebar-left.collapsed .sidebar-nav-btn,
+.sidebar-left .sidebar-nav-btn { flex: 1 1 0; width: auto; min-height: 52px; padding: 8px 2px; border-radius: var(--radius-lg); border-bottom: none; border-left: none; gap: var(--gap-xs); flex-direction: column; }
+.sidebar-left.collapsed .sidebar-nav-btn.active,
+.sidebar-left .sidebar-nav-btn.active { border-left: none; background-color: var(--bg-surface-active); }
+.sidebar-left.collapsed .sidebar-nav-label,
+.sidebar-left .sidebar-nav-label { display: block; font-size: 10px; }
 .app-main { width: 100%; order: unset; padding: var(--pad-sm); padding-top: var(--pad-sm); padding-bottom: 0; padding-left: var(--pad-sm); padding-right: var(--pad-sm); gap: var(--gap-md); }
 .workspace-header .mobile-menu-btn .logo-mark { font-size: var(--wh-icon-lg, 24px); color: var(--accent); }
 .workspace-header .mobile-menu-btn .app-logo { width: var(--wh-icon-lg, 24px); height: var(--wh-icon-lg, 24px); border-radius: calc(var(--wh-icon-lg, 24px) * 0.22); }

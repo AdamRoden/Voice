@@ -15,7 +15,7 @@
     "syncChatUi", "closePortraitSidebar", "openTopic", "onTopicDeleted", "onTopicThreadsChanged",
     "insertTextAtDisplayCaret",
     "setColorField", "getColorField",
-    "isLeftSidebarOpen", "setLeftSidebarOpen"
+    "isLeftSidebarOpen", "setSidebarOpen"
   ];
 
   function requireDeps(d) {
@@ -452,7 +452,7 @@
       }
       if (topicId === ctx.activeTopicId) {
         if (!ctx.isLeftSidebarOpen()) {
-          ctx.setLeftSidebarOpen(true, { restoreFocus: false });
+          ctx.setSidebarOpen(true, { restoreFocus: false });
           return;
         }
         toggleTopicExpanded(topicId);
@@ -498,7 +498,7 @@
       addIcon.textContent = "add";
       addBtn.appendChild(addIcon);
       addBtn.addEventListener("click", () => {
-        ctx.setLeftSidebarOpen(true, { restoreFocus: false });
+        ctx.setSidebarOpen(true, { restoreFocus: false });
         ctx.openNewTopicFlow?.();
       });
       rail.appendChild(addBtn);

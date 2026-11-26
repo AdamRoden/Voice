@@ -43,123 +43,151 @@
   }
 
   /**
-   * Trim, drop one wrapping [pair], drop leftover brackets.
-   * "none" and an empty result are not style names.
+   * A styles-shaped catalog. Missing storage is the built-in list.
+   * rejectKey drops that name (styles reject "none"). New names start starred.
    */
-  function normalizeStyleName(raw) {
-    let t = String(raw == null ? "" : raw).trim();
-    if (t.length >= 2 && t.charAt(0) === "[" && t.charAt(t.length - 1) === "]") {
-      t = t.slice(1, -1).trim();
+  function createCatalog(spec) {
+    const options = spec || {};
+    const builtins = Object.freeze((options.builtins || []).slice());
+    const defaultFavoriteKeys = new Set((options.defaultFavorites || []).map(keyOf));
+    const nameMax = options.nameMax || STYLE_NAME_MAX;
+    const rejectKey = options.rejectKey ? keyOf(options.rejectKey) : "";
+
+    function normalizeName(raw) {
+      let t = String(raw == null ? "" : raw).trim();
+      if (t.length >= 2 && t.charAt(0) === "[" && t.charAt(t.length - 1) === "]") {
+        t = t.slice(1, -1).trim();
+      }
+      t = t.replace(/[\[\]]/g, "").replace(/\s+/g, " ").trim();
+      if (!t || (rejectKey && keyOf(t) === rejectKey)) return "";
+      if (t.length > nameMax) t = t.slice(0, nameMax).trim();
+      if (!t || (rejectKey && keyOf(t) === rejectKey)) return "";
+      return t;
     }
-    t = t.replace(/[\[\]]/g, "").replace(/\s+/g, " ").trim();
-    if (!t || keyOf(t) === NONE_STYLE) return "";
-    if (t.length > STYLE_NAME_MAX) t = t.slice(0, STYLE_NAME_MAX).trim();
-    if (!t || keyOf(t) === NONE_STYLE) return "";
-    return t;
-  }
 
-  function defaultCatalog() {
-    const styles = BUILTIN_VOICE_STYLES.slice();
-    const favKeys = new Set(DEFAULT_FAVORITE_STYLES.map(keyOf));
-    return {
-      styles,
-      favorites: styles.filter((name) => favKeys.has(keyOf(name)))
-    };
-  }
+    function defaultCatalog() {
+      const styles = builtins.slice();
+      return {
+        styles,
+        favorites: styles.filter((name) => defaultFavoriteKeys.has(keyOf(name)))
+      };
+    }
 
-  function cloneCatalog(catalog) {
-    const source = catalog || defaultCatalog();
-    return {
-      styles: (source.styles || []).slice(),
-      favorites: (source.favorites || []).slice()
-    };
-  }
+    function cloneCatalog(catalog) {
+      const source = catalog || defaultCatalog();
+      return {
+        styles: (source.styles || []).slice(),
+        favorites: (source.favorites || []).slice()
+      };
+    }
 
-  /** Null, or an object without a styles array, is the untouched default. */
-  function parseCatalog(raw) {
-    if (!raw || typeof raw !== "object" || !Array.isArray(raw.styles)) return defaultCatalog();
-    const styles = [];
-    const seen = new Set();
-    raw.styles.forEach((item) => {
-      const name = normalizeStyleName(item);
+    /** Null, or an object without a styles array, is the untouched default. */
+    function parseCatalog(raw) {
+      if (!raw || typeof raw !== "object" || !Array.isArray(raw.styles)) return defaultCatalog();
+      const styles = [];
+      const seen = new Set();
+      raw.styles.forEach((item) => {
+        const name = normalizeName(item);
+        const key = keyOf(name);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        styles.push(name);
+      });
+      const favKeys = new Set();
+      (Array.isArray(raw.favorites) ? raw.favorites : []).forEach((item) => {
+        const key = keyOf(normalizeName(item));
+        if (key && seen.has(key)) favKeys.add(key);
+      });
+      return {
+        styles,
+        favorites: styles.filter((name) => favKeys.has(keyOf(name)))
+      };
+    }
+
+    function serialize(catalog) {
+      const next = cloneCatalog(catalog);
+      return JSON.stringify({
+        styles: next.styles,
+        favorites: next.favorites
+      });
+    }
+
+    function add(catalog, raw) {
+      const name = normalizeName(raw);
+      const current = cloneCatalog(catalog);
+      if (!name) return { catalog: current, ok: false, reason: "empty" };
+      if (current.styles.some((style) => keyOf(style) === keyOf(name))) {
+        return { catalog: current, ok: false, reason: "duplicate", name };
+      }
+      current.styles.push(name);
+      current.favorites.push(name);
+      return { catalog: current, ok: true, name };
+    }
+
+    function toggleFavorite(catalog, name) {
+      const current = cloneCatalog(catalog);
       const key = keyOf(name);
-      if (!key || seen.has(key)) return;
-      seen.add(key);
-      styles.push(name);
-    });
-    const favKeys = new Set();
-    (Array.isArray(raw.favorites) ? raw.favorites : []).forEach((item) => {
-      const key = keyOf(normalizeStyleName(item));
-      if (key && seen.has(key)) favKeys.add(key);
-    });
+      const match = current.styles.find((style) => keyOf(style) === key);
+      if (!match) return current;
+      const favKeys = new Set(current.favorites.map(keyOf));
+      if (favKeys.has(key)) favKeys.delete(key);
+      else favKeys.add(key);
+      current.favorites = current.styles.filter((style) => favKeys.has(keyOf(style)));
+      return current;
+    }
+
+    function trash(catalog, name) {
+      const current = cloneCatalog(catalog);
+      const key = keyOf(normalizeName(name));
+      if (!key || !current.styles.some((style) => keyOf(style) === key)) {
+        return { catalog: current, ok: false, reason: "missing" };
+      }
+      current.styles = current.styles.filter((style) => keyOf(style) !== key);
+      current.favorites = current.favorites.filter((style) => keyOf(style) !== key);
+      return { catalog: current, ok: true };
+    }
+
+    function isFavorite(catalog, name) {
+      const key = keyOf(name);
+      if (!catalog || !key) return false;
+      return (catalog.favorites || []).some((style) => keyOf(style) === key);
+    }
+
     return {
-      styles,
-      favorites: styles.filter((name) => favKeys.has(keyOf(name)))
+      builtins,
+      nameMax,
+      keyOf,
+      normalizeName,
+      defaultCatalog,
+      parseCatalog,
+      serialize,
+      add,
+      toggleFavorite,
+      trash,
+      isFavorite
     };
   }
 
-  function serialize(catalog) {
-    const next = cloneCatalog(catalog);
-    return JSON.stringify({
-      styles: next.styles,
-      favorites: next.favorites
-    });
-  }
-
-  /** New styles start starred so they show under the voice box. */
-  function addStyle(catalog, raw) {
-    const name = normalizeStyleName(raw);
-    const current = cloneCatalog(catalog);
-    if (!name) return { catalog: current, ok: false, reason: "empty" };
-    if (current.styles.some((style) => keyOf(style) === keyOf(name))) {
-      return { catalog: current, ok: false, reason: "duplicate", name };
-    }
-    current.styles.push(name);
-    current.favorites.push(name);
-    return { catalog: current, ok: true, name };
-  }
-
-  function toggleFavorite(catalog, name) {
-    const current = cloneCatalog(catalog);
-    const key = keyOf(name);
-    const match = current.styles.find((style) => keyOf(style) === key);
-    if (!match) return current;
-    const favKeys = new Set(current.favorites.map(keyOf));
-    if (favKeys.has(key)) favKeys.delete(key);
-    else favKeys.add(key);
-    current.favorites = current.styles.filter((style) => favKeys.has(keyOf(style)));
-    return current;
-  }
-
-  function trashStyle(catalog, name) {
-    const current = cloneCatalog(catalog);
-    const key = keyOf(normalizeStyleName(name));
-    if (!key || !current.styles.some((style) => keyOf(style) === key)) {
-      return { catalog: current, ok: false, reason: "missing" };
-    }
-    current.styles = current.styles.filter((style) => keyOf(style) !== key);
-    current.favorites = current.favorites.filter((style) => keyOf(style) !== key);
-    return { catalog: current, ok: true };
-  }
-
-  function isFavorite(catalog, name) {
-    const key = keyOf(name);
-    if (!catalog || !key) return false;
-    return (catalog.favorites || []).some((style) => keyOf(style) === key);
-  }
+  const styles = createCatalog({
+    builtins: BUILTIN_VOICE_STYLES,
+    defaultFavorites: DEFAULT_FAVORITE_STYLES,
+    rejectKey: NONE_STYLE,
+    nameMax: STYLE_NAME_MAX
+  });
 
   return {
     NONE_STYLE,
     STYLE_NAME_MAX,
     BUILTIN_VOICE_STYLES,
     keyOf,
-    normalizeStyleName,
-    defaultCatalog,
-    parseCatalog,
-    serialize,
-    addStyle,
-    toggleFavorite,
-    trashStyle,
-    isFavorite
+    normalizeStyleName: styles.normalizeName,
+    defaultCatalog: styles.defaultCatalog,
+    parseCatalog: styles.parseCatalog,
+    serialize: styles.serialize,
+    addStyle: styles.add,
+    toggleFavorite: styles.toggleFavorite,
+    trashStyle: styles.trash,
+    isFavorite: styles.isFavorite,
+    createCatalog
   };
 });
