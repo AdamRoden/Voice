@@ -523,7 +523,7 @@
     const required = [
       "canAssignFromDisplay", "canReplayLast", "clearDisplayText",
       "startAssignFromDisplay", "replayLastSpeech", "composeChrome",
-      "canUndo", "canRedo", "undo", "redo", "copy", "paste"
+      "copy", "paste"
     ];
     for (const key of required) {
       if (typeof d[key] !== "function") {
@@ -544,8 +544,6 @@
       const replayOk = d.canReplayLast();
       const chrome = d.composeChrome();
       const items = [
-        { id: "undo", icon: "undo", label: "Undo", disabled: !d.canUndo() },
-        { id: "redo", icon: "redo", label: "Redo", disabled: !d.canRedo() },
         { id: "copy", icon: "content_copy", label: "Copy", disabled: !hasText },
         { id: "paste", icon: "content_paste", label: "Paste", disabled: false },
         { id: "pin", icon: "push_pin", label: "Pin to button", disabled: !hasText },
@@ -621,8 +619,6 @@
 
     function run(id) {
       if (id === "new") d.clearDisplayText();
-      else if (id === "undo") d.undo();
-      else if (id === "redo") d.redo();
       else if (id === "copy") d.copy();
       else if (id === "paste") d.paste();
       else if (id === "pin") d.startAssignFromDisplay();

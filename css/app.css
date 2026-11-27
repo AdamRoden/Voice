@@ -741,14 +741,14 @@ body:not([data-feat-compose-replay="1"]) #compose-replay-btn { display: none !im
 /* ==================== 7. ON-SCREEN KEYBOARD ==================== */
 /* Full-width bottom panel: flush L/R/B screen edges (no safe-area). Inner 4px is key gutter only. */
 /* Geometry: --row-units / --gaps / --u from js/osk.js. Colors: --osk-* theme tokens. */
-.osk-panel { display: none; flex-direction: column; gap: var(--gap-md); width: 100%; max-width: 100%; flex: 0 0 auto; flex-shrink: 0; margin: 0; padding: 4px; background: var(--osk-panel-bg); border-top: 1px solid var(--border); border-radius: 0; max-height: min(56vh, 520px); overflow: hidden; user-select: none; z-index: var(--z-osk); box-sizing: border-box; }
+.osk-panel { --osk-row-scale: 1.3; display: none; flex-direction: column; gap: var(--gap-md); width: 100%; max-width: 100%; flex: 0 0 auto; flex-shrink: 0; margin: 0; padding: 4px; background: var(--osk-panel-bg); border-top: 1px solid var(--border); border-radius: 0; max-height: min(calc(56vh * var(--osk-row-scale)), calc(520px * var(--osk-row-scale))); overflow: hidden; user-select: none; z-index: var(--z-osk); box-sizing: border-box; }
 .osk-panel.osk-open { display: flex; }
 .osk-panel[hidden] { display: none !important; }
 /* System soft keyboard: hide custom OSK panel entirely from layout. */
 html.keyboard-open .osk-panel { display: none !important; }
 /* Predictions — height = 70% of a keyboard row (--osk-row-h from js/osk.js).
  * Gap: --osk-pred-gap (PRED_GAP_PX). Short chips share min unit width (4ch).
- * Caret cluster sits after the chips and is not pruned with them. */
+ * Undo and redo sit before the chips. The caret cluster sits after them. */
 .osk-top-strip {
   display: flex;
   align-items: center;
@@ -810,6 +810,16 @@ html.keyboard-open .osk-panel { display: none !important; }
 }
 .osk-pred-nav-btn:hover { background: var(--osk-chip-bg-hover); border-color: var(--accent); color: var(--accent); }
 .osk-pred-nav-btn:active { background: var(--osk-chip-bg-active); }
+.osk-pred-nav-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.osk-pred-nav-btn:disabled:hover,
+.osk-pred-nav-btn:disabled:active {
+  background: var(--osk-chip-bg);
+  border-color: var(--osk-key-border);
+  color: var(--osk-char-fg);
+}
 .osk-pred-chip {
   --osk-pred-pad-x: 12px;
   flex: 0 0 auto;
@@ -859,7 +869,7 @@ html.keyboard-open .osk-panel { display: none !important; }
 /* Key grid — --row-units/--gaps/--u from JS; height = 1 letter unit via aspect-ratio */
 .osk-keys {
   --gap: var(--gap-sm);
-  --fs-key: 28px;
+  --fs-key: calc(28px * var(--osk-row-scale, 1));
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
@@ -868,9 +878,9 @@ html.keyboard-open .osk-panel { display: none !important; }
 .osk-row .osk-key {
   flex: 0 0 calc((100% - var(--gaps, 0) * var(--gap)) * var(--u, 1) / var(--row-units, 1));
   width: calc((100% - var(--gaps, 0) * var(--gap)) * var(--u, 1) / var(--row-units, 1));
-  aspect-ratio: var(--u, 1) / 1;
+  aspect-ratio: var(--u, 1) / var(--osk-row-scale, 1);
   height: auto;
-  max-height: min(9vh, 64px);
+  max-height: min(calc(9vh * var(--osk-row-scale, 1)), calc(64px * var(--osk-row-scale, 1)));
   min-width: 0;
   box-sizing: border-box;
 }
@@ -906,6 +916,9 @@ html.keyboard-open .osk-panel { display: none !important; }
   color: var(--osk-char-fg);
   box-shadow: inset 0 1px 2px color-mix(in srgb, #000 18%, transparent);
 }
+.osk-key[data-action="delete"] .material-symbols-outlined { transform: scaleX(-1); }
+.osk-key[data-action="backspaceWord"] { gap: 0; }
+.osk-key[data-action="backspaceWord"] .osk-key-mark { font-size: 0.85em; width: 0.65em; margin-right: -0.2em; }
 .osk-key.action { color: var(--osk-action-fg); }
 .osk-key[data-action="space"] { color: var(--osk-action-fg); }
 .osk-key.latched {
@@ -929,8 +942,8 @@ body.osk-unavailable .osk-panel.osk-open,
 body.osk-unavailable #opt-osk-row { display: none !important; }
 
 @media (orientation: landscape) {
-  .osk-panel { max-height: min(50vh, 560px); }
-  .osk-keys { --gap: var(--gap-md); --fs-key: 28px; gap: var(--gap-lg); }
+  .osk-panel { max-height: min(calc(50vh * var(--osk-row-scale, 1)), calc(560px * var(--osk-row-scale, 1))); }
+  .osk-keys { --gap: var(--gap-md); --fs-key: calc(28px * var(--osk-row-scale, 1)); gap: var(--gap-lg); }
 }
 /* ==================== 8. MODALS & OVERLAYS ==================== */
 .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; height: 100dvh; background: rgba(0, 0, 0, 0.65); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: var(--z-modal-overlay); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }

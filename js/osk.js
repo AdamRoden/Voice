@@ -13,40 +13,28 @@
  *   (a) host setText runs while OSK is visible, or
  *   (b) caret moves without a text mutation (click/select/keyup), or
  *   (c) host undo/redo that does not go through setText.
- * Prediction-row Home, Left, Right, and End call host setCaret and do not record undo.
+ * Prediction-row Left and Right call host setCaret and do not record undo.
  * Keystrokes do not schedule here — they go through setText via composeInsert.
  *
- * Layout: 3 chrome rows shared by alpha / sym; faces plug mid-key strings.
- * Design budget ~12u per row (W.* + letter faces). Per-row --row-units from JS.
- * Dual-home (intentional): `!` on shift+. and on symbols digit-shift / r2.
+ * Layout matches Gazer's compose keyboard. One frame, four faces in FACES.
+ * Edit is omitted: Delete (forward) sits in that slot, left of q.
+ * Backspace-word sits right of the apostrophe (Gazer's BackMany).
+ * Command sits in the Actions slot. 123? / ABC keeps Shift latched.
+ * Per-row --row-units from JS, using Gazer's column weights.
  */
 (function (global) {
   "use strict";
 
   /* ---- key descriptors: { ch, u? } | { action, label|icon, u? } ---- */
-  /** Shared chrome widths (letter unit = 1). Rows target sum ≈ 12. */
-  const W = {
-    tab: 0.9,
-    bksp: 1.2,
-    shift: 1.3,
-    cmd: 0.9,
-    sym: 0.9,
-    space: 1.5,
-    punct: 0.9, // , '
-    period: 0.9,
+  /** Gazer's compose column weights (letter unit = 1). Each row stretches alone. */
+  const U = {
+    shift: 1.4,
+    edge: 0.9, // minus / underscore, beside backspace
+    bksp: 1.1,
+    narrow: 0.9, // z x c v, and the four keys in that slot on symbols
+    space: 1.4,
+    punct: 0.9,
     enter: 1.2
-  };
-
-  /**
-   * Alpha letter widths (lowercased lookup). Default 1.0 when omitted.
-   * 0.9: q w y d f j z x v b
-   * 1.0: u i o p s g k c m
-   * 1.1: e r t a h l n
-   */
-  const LETTER_U = {
-    q: 0.9, w: 0.9, y: 0.9, d: 0.9, f: 0.9, j: 0.9, z: 0.9, x: 0.9, v: 0.9, b: 0.9,
-    u: 1.0, i: 1.0, o: 1.0, p: 1.0, s: 1.0, g: 1.0, k: 1.0, c: 1.0, m: 1.0,
-    e: 1.1, r: 1.1, t: 1.1, a: 1.1, h: 1.1, l: 1.1, n: 1.1
   };
 
   /** @param {number} [u] width in letter units (default 1) */
@@ -65,17 +53,10 @@
     if (u != null && u !== 1) k.u = u;
     return k;
   }
-  function chars(s) {
-    return String(s).split("").map((c) => ch(c));
+  function keysOf(s, u) {
+    return String(s).split("").map((c) => (u != null && u !== 1 ? ch(c, u) : ch(c)));
   }
-  /** Alpha letters with per-glyph unit widths from LETTER_U. */
-  function letterKeys(s) {
-    return String(s).split("").map((c) => {
-      const u = LETTER_U[c.toLowerCase()];
-      return u != null ? ch(c, u) : ch(c);
-    });
-  }
-  function face(keys) {
+  function row(keys) {
     return { keys: keys || [] };
   }
   function keyU(k) {
@@ -83,62 +64,61 @@
   }
 
   /**
-   * Shared 3-row frame. faces: { mid1, mid2, left3, right3, symLabel }.
-   * Punct shift maps (both layers): ,→?  '→"  .→!
+   * Variable slots only. [unshifted, shifted].
+   * Shared chrome (delete, backspace, word-backspace, punct, command) is layoutFace.
    */
-  function chromeRows(shift, faces) {
+  const FACES = {
+    letters: {
+      sym: "123?",
+      top: ["qwertyuiop", "QWERTYUIOP"],
+      mid: ["asdfghjkl", "ASDFGHJKL"],
+      lowL: ["zxcv", "ZXCV"],
+      lowR: ["bnm", "BNM"]
+    },
+    symbols: {
+      sym: "ABC",
+      top: ["1234567890", "!@#$%^&*()"],
+      mid: ["@#$%^&*()", "`~£€·—°|\\"],
+      lowL: ["{}[]", "¿¡<>"],
+      lowR: ["=+/", "=+/"]
+    }
+  };
+
+  function slot(spec, key, shift) {
+    return spec[key][shift ? 1 : 0];
+  }
+
+  /** Three rows. Shift punctuation is the same on letters and symbols. */
+  function layoutFace(shift, spec) {
     return [
-      face([
-        actIcon("tab", "keyboard_tab", W.tab),
-        ...faces.mid1,
-        actIcon("backspace", "backspace", W.bksp)
+      row([
+        actIcon("delete", "backspace"),
+        ...keysOf(slot(spec, "top", shift)),
+        ch(shift ? "_" : "-", U.edge),
+        actIcon("backspace", "backspace", U.bksp)
       ]),
-      face([
-        actIcon("shift", "shift", W.shift),
-        ...faces.mid2,
-        ch(shift ? "?" : ",", W.punct),
-        ch(shift ? "\"" : "'", W.punct)
+      row([
+        actIcon("shift", "shift", U.shift),
+        ...keysOf(slot(spec, "mid", shift)),
+        ch(shift ? ":" : ";", U.punct),
+        ch(shift ? "\"" : "'", U.punct),
+        actIcon("backspaceWord", "backspace")
       ]),
-      face([
-        actIcon("ctrl", "keyboard_command_key", W.cmd),
-        act("symbols", faces.symLabel, W.sym),
-        ...faces.left3,
-        actIcon("space", "space_bar", W.space),
-        ...faces.right3,
-        ch(shift ? "!" : ".", W.period),
-        actIcon("enter", "keyboard_return", W.enter)
+      row([
+        actIcon("ctrl", "keyboard_command_key"),
+        act("symbols", spec.sym),
+        ...keysOf(slot(spec, "lowL", shift), U.narrow),
+        actIcon("space", "space_bar", U.space),
+        ...keysOf(slot(spec, "lowR", shift)),
+        ch(shift ? "?" : ",", U.punct),
+        ch(shift ? "!" : ".", U.punct),
+        actIcon("enter", "keyboard_return", U.enter)
       ])
     ];
   }
 
-  function layoutAlpha(shift) {
-    const letter = (s) => letterKeys(shift ? s.toUpperCase() : s);
-    return chromeRows(shift, {
-      mid1: letter("qwertyuiop"),
-      mid2: letter("asdfghjkl"),
-      left3: letter("zxcv"),
-      right3: letter("bnm"),
-      symLabel: "123?"
-    });
-  }
-
-  function layoutSym(shift) {
-    /*
-     * Digits → US top-row punct. r2: ( ) → < > ; & * → ± §.
-     * r3: [ ] → { }. Shared punct slots from chromeRows.
-     */
-    return chromeRows(shift, {
-      mid1: chars(shift ? "!@#$%^&*()" : "1234567890"),
-      mid2: chars(shift ? "`~^|\\±§<>" : "!@#$%&*()"),
-      left3: chars(shift ? "·°{}" : "_=[]"),
-      right3: chars(shift ? "—¿¡" : "-+/"),
-      symLabel: "ABC"
-    });
-  }
-
   function currentLayout() {
-    if (isSymbol) return layoutSym(isShift);
-    return layoutAlpha(isShift);
+    return layoutFace(isShift, isSymbol ? FACES.symbols : FACES.letters);
   }
 
   /**
@@ -161,22 +141,29 @@
   /** Single source for pred chip gap; applied as --osk-pred-gap on the row. */
   const PRED_GAP_PX = 6;
 
+  /** Undo and redo, left of the word chips. Same host methods as the hotkeys. */
+  const PRED_HIST = [
+    { id: "undo", icon: "undo", label: "Undo" },
+    { id: "redo", icon: "redo", label: "Redo" }
+  ];
+
   /**
    * Caret cluster after the word chips. Ligatures match Gazer's compose
-   * prediction icons: alignLeft, arrowWest, arrowEast, alignRight.
+   * prediction arrows: arrowWest and arrowEast.
    */
   const PRED_NAV = [
-    { dir: "home", icon: "align_horizontal_left", label: "Start of message" },
     { dir: "left", icon: "west", label: "Move left" },
-    { dir: "right", icon: "east", label: "Move right" },
-    { dir: "end", icon: "align_horizontal_right", label: "End of message" }
+    { dir: "right", icon: "east", label: "Move right" }
   ];
 
   let opts = null;
   let root = null;
   let predRow = null;
   let predChips = null;
+  let predHist = null;
   let predNav = null;
+  let undoBtn = null;
+  let redoBtn = null;
   let keysEl = null;
   let visible = false;
   /** User preference only — never overwritten by phone policy. */
@@ -229,10 +216,11 @@
     shift: "Shift",
     ctrl: "Command",
     space: "Space",
+    delete: "Delete",
     backspace: "Backspace",
+    backspaceWord: "Delete previous word",
     enter: "Speak",
-    symbols: "Symbols",
-    tab: "Tab"
+    symbols: "Symbols"
   };
 
   function renderKey(k) {
@@ -272,13 +260,18 @@
     const b = el("button", "osk-key " + (cls || ""));
     b.type = "button";
     if (icon) {
+      if (action === "backspaceWord") {
+        const mark = el("span", "material-symbols-outlined osk-key-mark", "chevron_left");
+        mark.setAttribute("aria-hidden", "true");
+        b.appendChild(mark);
+      }
       const span = el("span", "material-symbols-outlined", icon);
       span.setAttribute("aria-hidden", "true");
       b.appendChild(span);
-      if (action && ACTION_ARIA[action]) b.setAttribute("aria-label", ACTION_ARIA[action]);
     } else if (label != null) {
       b.textContent = label;
     }
+    if (action && ACTION_ARIA[action]) b.setAttribute("aria-label", ACTION_ARIA[action]);
     if (action) b.dataset.action = action;
     else b.dataset.char = char != null ? char : label;
     b.addEventListener("click", onKeyClick);
@@ -307,7 +300,15 @@
         consumeModifiers();
         return;
       }
-      doBackspace(false);
+      doBackspace();
+      consumeModifiers();
+    },
+    delete() {
+      doDelete();
+      consumeModifiers();
+    },
+    backspaceWord() {
+      if (typeof opts.onCommand === "function") opts.onCommand("backspace");
       consumeModifiers();
     },
     shift() {
@@ -320,15 +321,10 @@
     },
     symbols() {
       isSymbol = !isSymbol;
-      isShift = false;
       renderKeys();
     },
     space() {
       insert(" ");
-      consumeModifiers();
-    },
-    tab() {
-      insert("\t");
       consumeModifiers();
     },
     enter() {
@@ -384,26 +380,43 @@
     if (opts.onChange) opts.onChange();
   }
 
-  function wordLeft(text, pos) {
-    let i = Math.max(0, Math.min(pos, text.length));
-    while (i > 0 && /\s/.test(text[i - 1])) i--;
-    while (i > 0 && !/\s/.test(text[i - 1])) i--;
-    return i;
+  function readCaret(text) {
+    const len = text.length;
+    const caret = opts && opts.getCaret ? opts.getCaret() : { start: len, end: len };
+    let start = Number.isFinite(caret.start) ? caret.start : len;
+    let end = Number.isFinite(caret.end) ? caret.end : start;
+    start = Math.max(0, Math.min(start, len));
+    end = Math.max(0, Math.min(end, len));
+    if (start > end) {
+      const swap = start;
+      start = end;
+      end = swap;
+    }
+    return { start, end };
   }
 
-  function doBackspace(ctrl) {
+  /** Drop [from, to) and leave the caret at `caret`. No-op when the span is empty. */
+  function deleteSpan(from, to, caret) {
     if (!opts || typeof opts.getText !== "function" || typeof opts.setText !== "function") return;
+    if (from === to) return;
     const text = opts.getText();
-    const caret = opts.getCaret ? opts.getCaret() : { start: text.length, end: text.length };
-    let start = caret.start;
-    let end = caret.end;
-    if (start !== end) {
-      opts.setText(text.slice(0, start) + text.slice(end), start);
-    } else if (start > 0) {
-      const delStart = ctrl ? wordLeft(text, start) : start - 1;
-      opts.setText(text.slice(0, delStart) + text.slice(start), delStart);
-    }
+    opts.setText(text.slice(0, from) + text.slice(to), caret);
     if (opts.onChange) opts.onChange();
+  }
+
+  function doBackspace() {
+    const text = opts && opts.getText ? opts.getText() : "";
+    const { start, end } = readCaret(text);
+    if (start !== end) deleteSpan(start, end, start);
+    else if (start > 0) deleteSpan(start - 1, start, start - 1);
+  }
+
+  /** Forward delete. Selection, or the character after the caret. */
+  function doDelete() {
+    const text = opts && opts.getText ? opts.getText() : "";
+    const { start, end } = readCaret(text);
+    if (start !== end) deleteSpan(start, end, start);
+    else if (end < text.length) deleteSpan(end, end + 1, end);
   }
 
   function chipLabel(chip) {
@@ -470,8 +483,8 @@
   }
 
   /**
-   * Caret-only. Home and End jump. Left and Right step one character, or
-   * collapse a selection to its near or far edge. Does not record undo.
+   * Caret-only. Left and Right step one character, or collapse a selection
+   * to its near or far edge. Does not record undo.
    */
   function moveCaret(dir) {
     if (!opts || typeof opts.setCaret !== "function") return;
@@ -485,10 +498,9 @@
     const lo = Math.min(start, end);
     const hi = Math.max(start, end);
     let pos = hi;
-    if (dir === "home") pos = 0;
-    else if (dir === "end") pos = len;
-    else if (dir === "left") pos = start !== end ? lo : Math.max(0, lo - 1);
+    if (dir === "left") pos = start !== end ? lo : Math.max(0, lo - 1);
     else if (dir === "right") pos = start !== end ? hi : Math.min(len, hi + 1);
+    else return;
     opts.setCaret(pos);
   }
 
@@ -502,6 +514,37 @@
     b.appendChild(icon);
     b.addEventListener("pointerdown", (e) => e.preventDefault());
     b.addEventListener("click", () => moveCaret(spec.dir));
+    return b;
+  }
+
+  function histEnabled(id) {
+    if (!opts) return false;
+    if (id === "undo") return typeof opts.canUndo === "function" && !!opts.canUndo();
+    if (id === "redo") return typeof opts.canRedo === "function" && !!opts.canRedo();
+    return false;
+  }
+
+  function syncHistButtons() {
+    if (undoBtn) undoBtn.disabled = !histEnabled("undo");
+    if (redoBtn) redoBtn.disabled = !histEnabled("redo");
+  }
+
+  function makeHistButton(spec) {
+    const b = el("button", "osk-pred-nav-btn");
+    b.type = "button";
+    b.dataset.hist = spec.id;
+    b.setAttribute("aria-label", spec.label);
+    b.title = spec.label;
+    const icon = el("span", "material-symbols-outlined", spec.icon);
+    icon.setAttribute("aria-hidden", "true");
+    b.appendChild(icon);
+    b.addEventListener("pointerdown", (e) => e.preventDefault());
+    b.addEventListener("click", () => {
+      const fn = opts && opts[spec.id];
+      if (typeof fn !== "function" || !histEnabled(spec.id)) return;
+      fn();
+      syncHistButtons();
+    });
     return b;
   }
 
@@ -590,6 +633,7 @@
     }
     lastSnap = { chips, prefix, ctxWords };
     renderPredictions(chips);
+    syncHistButtons();
   }
 
   function buildShell() {
@@ -609,14 +653,23 @@
     predChips = el("div", "osk-pred-chips");
     predChips.setAttribute("role", "list");
     predChips.setAttribute("aria-label", "Word predictions");
+    predHist = el("div", "osk-pred-nav");
+    predHist.setAttribute("role", "group");
+    predHist.setAttribute("aria-label", "Undo and redo");
+    undoBtn = makeHistButton(PRED_HIST[0]);
+    redoBtn = makeHistButton(PRED_HIST[1]);
+    predHist.appendChild(undoBtn);
+    predHist.appendChild(redoBtn);
     predNav = el("div", "osk-pred-nav");
     predNav.setAttribute("role", "group");
     predNav.setAttribute("aria-label", "Move the caret");
     for (let i = 0; i < PRED_NAV.length; i++) {
       predNav.appendChild(makePredNavButton(PRED_NAV[i]));
     }
+    predRow.appendChild(predHist);
     predRow.appendChild(predChips);
     predRow.appendChild(predNav);
+    syncHistButtons();
     top.appendChild(predRow);
     keysEl = el("div", "osk-keys");
     root.appendChild(top);
@@ -799,6 +852,10 @@
       getText,
       setText,
       setCaret: optsIn.setCaret,
+      undo: optsIn.undo,
+      redo: optsIn.redo,
+      canUndo: optsIn.canUndo,
+      canRedo: optsIn.canRedo,
       getCaret,
       insertText: (str) => {
         if (typeof composeInsert === "function") composeInsert(str);
