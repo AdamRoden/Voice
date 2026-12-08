@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Voice has moved</title>
+  <link rel="canonical" id="canonical" href="https://adamroden.github.io/Gazer/app/">
+  <link rel="manifest" href="/Voice/manifest.webmanifest">
+  <link rel="icon" href="/Voice/favicon.ico">
+  <script src="/Voice/redirect.js"></script>
+  <noscript>
+    <meta http-equiv="refresh" content="0;url=https://adamroden.github.io/Gazer/app/">
+  </noscript>
+  <style>
+    body { font: 18px/1.45 system-ui, sans-serif; margin: 2.5rem; color: #141414; background: #fff; }
+    a { color: #0b57d0; }
+  </style>
+</head>
+<body>
+  <p>Voice has moved to <a id="continue" href="https://adamroden.github.io/Gazer/app/">Gazer</a>. Saved boards and settings in this browser stay put.</p>
+  <script>
+    (function () {
+      var target = "https://adamroden.github.io/Gazer/app/" + location.search + location.hash;
+      try {
+        if (window.VoiceRedirect && typeof VoiceRedirect.mapVoiceUrl === "function") {
+          target = VoiceRedirect.mapVoiceUrl(location.href);
+        }
+      } catch (err) {}
+      var canonical = document.getElementById("canonical");
+      if (canonical) canonical.setAttribute("href", target);
+      var link = document.getElementById("continue");
+      if (link) link.setAttribute("href", target);
+      var meta = document.createElement("meta");
+      meta.httpEquiv = "refresh";
+      meta.setAttribute("content", "0;url=" + target);
+      document.head.appendChild(meta);
+      try {
+        if (navigator.serviceWorker && navigator.serviceWorker.register) {
+          navigator.serviceWorker.register("/Voice/sw.js", { updateViaCache: "none" }).catch(function () {
+            navigator.serviceWorker.register("/Voice/sw.js").catch(function () {});
+          });
+        }
+      } catch (err) {
+        try { navigator.serviceWorker.register("/Voice/sw.js").catch(function () {}); } catch (e) {}
+      }
+      try { location.replace(target); } catch (err) {}
+    })();
+  </script>
+</body>
+</html>
